@@ -36,6 +36,9 @@
     let src = await res.text();
     src = src.replace(/^﻿?\s*(Web VPython|GlowScript)[^\n]*\n/, ''); // hlavička verze
     const js = glowscript_compile(src, { lang: 'vpython', version: '3.2' });
+    // glow.js vytváří print_anchor (oblast pro print(), zápis, vysvětlivky grafů) při načtení
+    // v <head>, kdy ještě neexistuje <body> (zůstane prázdná) – proto ji vytvoříme znovu pod scénou.
+    window.print_anchor = $('<div/>').css('white-space', 'pre').appendTo(document.body);
     window.__context = { glowscript_container: $('#glowscript').removeAttr('id') };
     const main = eval(js + '\n;__main__');
     await main();
