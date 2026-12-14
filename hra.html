@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Trosečníci mechaniky – stanoviště</title>
+<link type="text/css" href="https://www.glowscript.org/css/redmond/2.1/jquery-ui.custom.css" rel="stylesheet">
+<script src="https://www.glowscript.org/lib/jquery/2.1/jquery.min.js"></script>
+<script src="https://www.glowscript.org/lib/jquery/2.1/jquery-ui.custom.min.js"></script>
+<script src="https://www.glowscript.org/package/glow.3.2.min.js"></script>
+<script src="https://www.glowscript.org/package/RSrun.3.2.min.js"></script>
+<script src="https://www.glowscript.org/package/RScompiler.3.2.min.js"></script>
+<script src="stanoviste.js"></script>
+<style>
+  body { font-family: Georgia, serif; background: #fff; margin: 0; }
+  nav { padding: 8px 14px; background: #f4efe3; border-bottom: 2px solid #c0392b; }
+  nav a { color: #c0392b; text-decoration: none; font-weight: bold; }
+  #glowscript { padding: 8px; }
+  #chyba { color: #b00; white-space: pre-wrap; font-family: monospace; padding: 12px; }
+</style>
+</head>
+<body>
+<nav><a href="index.html">← Zpět na stanoviště</a> &nbsp; <span id="titulek"></span></nav>
+<div id="glowscript" class="glowscript"></div>
+<div id="chyba"></div>
+<script>
+(async function () {
+  const id = new URLSearchParams(location.search).get('s');
+  const info = (window.STANOVISTE || []).find(x => x.id === id);
+  const chyba = msg => { document.getElementById('chyba').textContent = msg; console.error(msg); };
+  if (!info) return chyba('Neznámé stanoviště: ' + id);
+  document.getElementById('titulek').textContent = 'Stanoviště ' + info.cislo + ': ' + info.nazev;
+  document.title = info.nazev + ' – Trosečníci mechaniky';
+  try {
+    const res = await fetch('stanoviste/' + id + '.py');
+    if (!res.ok) throw new Error('Nelze načíst stanoviste/' + id + '.py (HTTP ' + res.status + ')');
+    let src = await res.text();
+    src = src.replace(/^﻿?\s*(Web VPython|GlowScript)[^\n]*\n/, ''); // hlavička verze
+    const js = glowscript_compile(src, { lang: 'vpython', version: '3.2' });
+    window.__context = { glowscript_container: $('#glowscript').removeAttr('id') };
+    const main = eval(js + '\n;__main__');
+    await main();
+  } catch (e) {
+    chyba('Chyba při spuštění stanoviště:\n' + (e && e.stack || e));
+  }
+})();
+</script>
+</body>
+</html>
