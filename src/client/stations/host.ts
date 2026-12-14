@@ -1,10 +1,12 @@
-// Station screen: hosts one StationView in the shared stage and wraps it with the task panel, action buttons,
-// status line, attempt log, timer, and the graph + notes drawer (unlocked after success). State comes from a
-// StationBackend: the room connection, or a local one for offline preview.
+// Station host: one station standing on the island. It keeps the StationView in sync with the group all the time
+// (so walkers see the lever move when a teammate works on it) and, when the player opens the station, shows the
+// task panel with action buttons, status, attempt log, timer, and the graph + notes drawer (unlocked after success).
+// State comes from a StationBackend: the room connection, or a local one for offline preview.
 import type { StationStateView, Notice, AttemptView } from "../../shared/room";
 import type { Outcome, Tone } from "../../shared/stations/types";
 import { mmss } from "../../shared/format";
 import type { Stage } from "../render/stage";
+import type { World } from "../render/world";
 import { disposeTree } from "../render/kit";
 import { h, setChildren } from "../ui/dom";
 import { renderGraph } from "../ui/graph";
@@ -27,8 +29,9 @@ export interface StationBackend {
   reset(): void;
 }
 
-export interface StationScreenOptions {
+export interface StationHostOptions {
   stage: Stage;
+  world: World;
   client: StationClient;
   variantIndex: number;
   backend: StationBackend;
@@ -39,8 +42,11 @@ export interface StationScreenOptions {
 
 const TONE_CLASS: Record<Tone, string> = { neutral: "tone-neutral", work: "tone-work", ok: "tone-ok", warn: "tone-warn", bad: "tone-bad" };
 
-export class StationScreen {
+export class StationHost {
+  /** Panel UI, attached to the page while the station is open. */
   readonly el: HTMLElement;
+  private active = false;
+  private unUpdate: () => void;
   private view: StationView<unknown, Outcome>;
   private state: StationStateView | null = null;
   private params: unknown;
@@ -61,22 +67,22 @@ export class StationScreen {
   private pendingSend: unknown = undefined;
   private lastSend = 0;
 
-  constructor(private o: StationScreenOptions) {
-    const { client, stage, variantIndex } = o;
+  constructor(private o: StationHostOptions) {
+    const { client, stage, variantIndex, world } = o;
     const def = client.def;
     const variant = def.variants[variantIndex];
     this.params = def.defaultParams(variant);
     this.view = client.create({
       variant,
       variantIndex,
+      root: world.stationRoot(def.id),
       canvas: stage.canvas,
       camera: stage.camera,
       setParams: (p) => this.localEdit(p),
       live: (html, tone) => this.setStatus(html, tone ?? "work"),
       locked: () => this.isLocked(),
-      setOrbit: (on) => {
-        stage.controls.enabled = on && this.view.camera.orbit !== false;
-      },
+      active: () => this.active,
+      setOrbit: (on) => stage.holdOrbit(!on),
     });
     this.actionBtn = h("button", { class: "btn btn-primary", text: client.actionLabel, attrs: { type: "button" }, on: { click: () => this.o.backend.attempt() } });
     this.resetBtn = h("button", { class: "btn", text: "Reset", attrs: { type: "button" }, on: { click: () => this.o.backend.reset() } });
@@ -120,23 +126,54 @@ export class StationScreen {
     this.el = h("div", { class: "station-screen" }, top, panel, this.drawer);
     this.view.setParams(this.params);
     this.setStatus(client.idleStatus, "neutral");
-    stage.show({ scene: this.view.scene, camera: this.view.camera, update: (dt, t) => this.view.update(dt, t) });
-    document.body.classList.add("with-panel");
+    this.unUpdate = world.addUpdater((dt, t) => this.view.update(dt, t));
     this.unsub = o.backend.subscribe((ev) => this.onEvent(ev));
-    this.tick = window.setInterval(() => this.refresh(), 250);
+    this.tick = window.setInterval(() => this.active && this.refresh(), 250);
     this.refresh();
   }
 
+  get id() {
+    return this.o.client.def.id;
+  }
+
+  get isOpen(): boolean {
+    return this.active;
+  }
+
+  /** Open the station: camera flies to it, the panel appears (the caller mounts `el`). */
+  open(): void {
+    if (this.active) return;
+    this.active = true;
+    document.body.classList.add("with-panel");
+    this.o.world.setFocus(this.id, this.view.camera);
+    this.refresh();
+  }
+
+  /** Back to walking: camera returns to the player, the panel is removed. */
+  close(): void {
+    if (!this.active) return;
+    this.active = false;
+    this.flushSend();
+    this.toggleDrawer(false);
+    document.body.classList.remove("with-panel");
+    this.el.remove();
+    this.o.world.setFocus(null);
+    this.view.setLocked(true);
+  }
+
   dispose(): void {
+    this.close();
     this.unsub();
+    this.unUpdate();
     window.clearInterval(this.tick);
     window.clearTimeout(this.sendTimer ?? undefined);
     this.flushSend();
     this.view.dispose();
-    disposeTree(this.view.scene);
-    document.body.classList.remove("with-panel");
-    this.o.stage.show(null);
-    this.el.remove();
+    const root = this.o.world.stationRoot(this.id);
+    for (const c of [...root.children]) {
+      root.remove(c);
+      disposeTree(c);
+    }
   }
 
   // ----- state -----
@@ -243,7 +280,7 @@ export class StationScreen {
   }
 
   private isLocked(): boolean {
-    if (this.playing) return true;
+    if (!this.active || this.playing) return true;
     if (this.state?.phase === "running") return true;
     if (this.o.backend.blocked()) return true;
     return false;

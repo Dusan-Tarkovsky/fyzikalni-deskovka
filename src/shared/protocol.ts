@@ -26,6 +26,8 @@ export type StudentMessage =
   | { type: "join"; groupId: number }
   | { type: "leave" }
   | { type: "at"; stationId: StationId | null }
+  /** Walking on the island: position (x, z) and heading r. */
+  | { type: "pos"; x: number; z: number; r: number }
   | { type: "params"; stationId: StationId; params: unknown }
   | { type: "attempt"; stationId: StationId }
   | { type: "reset"; stationId: StationId };
@@ -59,6 +61,8 @@ export type ServerMessage =
       by: string | null;
     }
   | { type: "notice"; stationId: StationId | null; notice: Notice }
+  /** A group member walked (sent to the rest of the group). */
+  | { type: "pos"; playerId: string; x: number; z: number; r: number }
   | { type: "error"; code: ErrorCode; message: string }
   | { type: "pong"; serverNow: number };
 

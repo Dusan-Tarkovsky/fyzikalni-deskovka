@@ -1,14 +1,15 @@
 import "./styles.css";
 import type { LecturerInfo } from "../shared/protocol";
+import { STATION3_OPTIONS } from "../shared/room";
 import { isStationId, stationDef } from "../shared/stations";
+import type { StationId } from "../shared/stations/types";
 import { api } from "./net";
-import { Island } from "./render/island";
 import { Stage } from "./render/stage";
-import { STATION_CLIENTS } from "./stations";
 import { LocalBackend } from "./stations/local";
-import { StationScreen } from "./stations/screen";
-import { navigate, normalizeCode, routeStations, storage } from "./ui/common";
+import { backdrop } from "./ui/backdrop";
+import { MEMBER_COLORS, navigate, normalizeCode, routeStations, storage } from "./ui/common";
 import { h } from "./ui/dom";
+import { IslandSession } from "./ui/island-session";
 import { landing } from "./ui/landing";
 import { lecturerPage } from "./ui/lecturer";
 import { StudentScreen } from "./ui/student";
@@ -26,43 +27,31 @@ function mount(el: HTMLElement, disposable?: { dispose(): void }): void {
   ui.replaceChildren(el);
 }
 
-/** Decorative island behind the start and lecturer pages. */
-function backdrop(): { dispose(): void } {
-  const island = new Island(stage.canvas, () => stage.camera, () => undefined);
-  island.setRoute(routeStations({ station3: "barely" }));
-  stage.show(island);
-  stage.controls.autoRotate = true;
-  stage.controls.autoRotateSpeed = 0.35;
-  stage.controls.enabled = false;
-  return {
-    dispose() {
-      // A newer page may already show its own view; only clear the stage if it still shows this island.
-      if (stage.current === island) {
-        stage.controls.autoRotate = false;
-        stage.show(null);
-      }
-      island.dispose();
-    },
-  };
-}
-
-/** Offline preview of one station: /?nahled=<id>&v=<0..3>&cas=<sec>. */
+/**
+ * Offline island (/?nahled=<id>&v=<0..3>&cas=<sec>): walk around, every station runs locally; the given station
+ * opens right away. Nothing is saved.
+ */
 function preview(id: string, variant: number, limitSec: number): void {
   if (!isStationId(id)) {
     mount(h("div", { class: "center" }, h("div", { class: "card", text: `Neznámé stanoviště: ${id}` })));
     return;
   }
-  const def = stationDef(id);
-  const v = Math.min(def.variants.length - 1, Math.max(0, variant | 0));
-  const screen = new StationScreen({
+  const v = Math.min(3, Math.max(0, variant | 0));
+  const station3 = (STATION3_OPTIONS as readonly StationId[]).includes(id) ? (id as (typeof STATION3_OPTIONS)[number]) : "barely";
+  current?.dispose();
+  current = null;
+  const session = new IslandSession({
     stage,
-    client: STATION_CLIENTS[id],
+    route: routeStations({ station3 }),
     variantIndex: v,
-    backend: new LocalBackend(def, def.variants[v], limitSec * 1000),
-    subtitle: "Náhled (offline, nic se neukládá)",
-    onBack: () => navigate("/lektor"),
+    backendFor: (sid) => new LocalBackend(stationDef(sid), stationDef(sid).variants[v], limitSec * 1000),
+    subtitle: `Náhled · zadání ${v + 1} (offline, nic se neukládá)`,
+    player: { name: "Náhled", color: MEMBER_COLORS[0] },
+    canOpen: () => null,
   });
-  mount(screen.el, screen);
+  session.setStates(new Map(routeStations({ station3 }).map((r) => [r.id, "open"])));
+  mount(session.el, session);
+  session.openStation(id);
 }
 
 function route(): void {
@@ -92,7 +81,7 @@ function route(): void {
   }
   if (path === "/lektor") {
     document.body.classList.add("scroll");
-    const bd = backdrop();
+    const bd = backdrop(stage);
     return mount(
       lecturerPage(me, (who) => {
         me = who;
@@ -101,7 +90,7 @@ function route(): void {
       bd,
     );
   }
-  const bd = backdrop();
+  const bd = backdrop(stage);
   mount(landing({ code: normalizeCode(q.get("kod") ?? ""), me, message: q.get("zprava") ?? undefined }), bd);
 }
 

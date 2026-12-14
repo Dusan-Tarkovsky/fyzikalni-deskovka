@@ -1,9 +1,9 @@
 // Stanoviště 1 – Jednozvratná páka: scene, controls, graph and notes. Reference implementation of the
 // StationClient contract (rules: shared/stations/paka.ts).
-import { Group, Plane, Raycaster, Scene, Vector2, Vector3 } from "three";
+import { Group, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { clamp, f0, f2, smoothstep } from "../../shared/format";
 import { paka, PAKA, pakaA1, pakaForce, pakaLift, type PakaOutcome, type PakaParams, type PakaVariant } from "../../shared/stations/paka";
-import { Arrow, PAL, at, beach, box, crate, cyl, environment, label, pebbles, rock } from "../render/kit";
+import { Arrow, PAL, at, box, crate, cyl, label, pebbles, rock } from "../render/kit";
 import { slider } from "../ui/controls";
 import { h } from "../ui/dom";
 import { GC, sample } from "../ui/graph";
@@ -65,21 +65,12 @@ F = 2 000 · 0,5 : 2 = <b>500 N</b><br>
 h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
 
   create(ctx) {
+    // The plane must be bound to world coordinates for dragging: the root is placed and rotated on the island.
+    const toLocal = (wp: Vector3) => ctx.root.worldToLocal(wp.clone());
     const v = ctx.variant;
     let p: PakaParams = paka.defaultParams(v);
     let theta = 0;
-    const scene = new Scene();
-    environment(scene, { shadowRadius: 7, center: new Vector3(0, 0, 0.5) });
-    const sea = beach(scene, {
-      seed: 11,
-      seaZ: -5,
-      palms: [
-        [-5.5, -2.5, 3.6],
-        [5.2, -3.0, 3.2],
-        [-3.8, -4.0, 4.0],
-        [6.6, -1.0, 3.8],
-      ],
-    });
+    const scene = ctx.root;
     scene.add(pebbles(3, 70, -6, 6, -4, 2.2, (x, z) => Math.abs(z - Z_BAR) < 0.5 || (Math.abs(x) < 0.6 && Math.abs(z) < 0.5)));
 
     // Measuring tape on the sand: ticks every 0.5 m, labels every metre, 0 under the motor grip.
@@ -196,15 +187,16 @@ h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
 
     // ----- dragging the boulder along the sand -----
     const ray = new Raycaster();
-    const plane = new Plane(new Vector3(0, 1, 0), -Y_BAR);
     const ndc = new Vector2();
     let dragging = false;
+    /** Local x where the pointer ray meets the bar's height. */
     const hitX = (e: PointerEvent): number | null => {
       const r = ctx.canvas.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, ctx.camera);
+      const plane = new Plane(new Vector3(0, 1, 0), -(ctx.root.getWorldPosition(new Vector3()).y + Y_BAR));
       const hit = ray.ray.intersectPlane(plane, new Vector3());
-      return hit ? hit.x : null;
+      return hit ? toLocal(hit).x : null;
     };
     const onDown = (e: PointerEvent) => {
       if (ctx.locked()) return;
@@ -235,7 +227,6 @@ h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
     geometry();
 
     return {
-      scene,
       camera: { position: [0.4, 4.3, 7.4], target: [0, 0.7, 0.4], fov: 45, minDistance: 4, maxDistance: 12 },
       controls,
       info: () =>
@@ -306,9 +297,8 @@ h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
         crateG.position.set(0, 0, 0);
         geometry();
       },
-      update(dt, time) {
+      update(dt) {
         tl.update(dt);
-        sea.update(time);
       },
       graph(gp) {
         const Fg = (v.m * v.g) / 1000;

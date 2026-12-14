@@ -54,6 +54,8 @@ export interface PlayerView {
   online: boolean;
   /** Station the player is looking at (null = island map). */
   at: StationId | null;
+  /** Last known position on the island [x, z, heading], null before the first step. */
+  pos: [number, number, number] | null;
 }
 
 export interface TimerView {

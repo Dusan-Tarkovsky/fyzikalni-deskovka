@@ -1,29 +1,30 @@
-// Student game: join a room, pick a group, then the island hub; clicking a site opens its station (synced with the
-// group through the server). Overlays for waiting, pause, the escape, and the end of the game.
+// Student game: join a room, pick a group, then walk the group's island. Stations stand on the island and are
+// synced with the group through the server; walking up to one and pressing E opens it. Overlays for the pause, the
+// escape and the end of the game.
 import { mmss } from "../../shared/format";
 import { blockReason, groupName, type GroupView, type RoomView } from "../../shared/room";
 import { stationDef } from "../../shared/stations";
 import type { StationId } from "../../shared/stations/types";
-import { Island, type SiteState } from "../render/island";
 import type { Stage } from "../render/stage";
+import type { Peer, SiteState } from "../render/world";
 import { RoomClient } from "../room-client";
-import { STATION_CLIENTS } from "../stations";
-import { StationScreen } from "../stations/screen";
+import { backdrop } from "./backdrop";
 import { MEMBER_COLORS, routeStations, storage, toast } from "./common";
 import { h, setChildren } from "./dom";
+import { IslandSession } from "./island-session";
 
 export class StudentScreen {
   readonly el = h("div", { class: "student" });
   private rc: RoomClient;
-  private island: Island | null = null;
-  private station: { id: StationId; screen: StationScreen; groupId: number } | null = null;
+  private session: IslandSession | null = null;
+  private sessionKey = "";
+  private deco: { dispose(): void } | null = null;
   private hud = h("div", { class: "hud" });
   private overlay = h("div", { class: "overlay hidden" });
   private unsub: () => void;
-  private opening = false;
-  private routeKey = "";
   private receivedAt = performance.now();
   private tick: number;
+  private dismissed = "";
 
   constructor(
     private stage: Stage,
@@ -32,8 +33,9 @@ export class StudentScreen {
   ) {
     this.rc = new RoomClient({ type: "hello", role: "student", code, token: storage.token(), name });
     this.rc.notices = (n, stationId) => {
-      if (!stationId || !this.station) toast(n.text, n.tone === "ok" ? "ok" : n.tone === "bad" ? "bad" : "warn");
+      if (!stationId || !this.session?.openStationId) toast(n.text, n.tone === "ok" ? "ok" : n.tone === "bad" ? "bad" : "warn");
     };
+    this.rc.onPos = () => this.syncPeers();
     this.el.append(this.hud, this.overlay);
     this.unsub = this.rc.subscribe(() => {
       this.receivedAt = performance.now();
@@ -46,10 +48,8 @@ export class StudentScreen {
   dispose(): void {
     this.unsub();
     window.clearInterval(this.tick);
-    this.closeStation(false);
-    this.island?.dispose();
-    this.stage.show(null);
-    this.stage.controls.autoRotate = false;
+    this.session?.dispose();
+    this.deco?.dispose();
     this.rc.close();
   }
 
@@ -58,17 +58,58 @@ export class StudentScreen {
     return me && me.groupId !== null ? (this.rc.room?.groups[me.groupId] ?? null) : null;
   }
 
-  private ensureIsland(r: RoomView): Island {
-    if (!this.island) {
-      this.island = new Island(this.stage.canvas, () => this.stage.camera, (id) => this.openStation(id));
-      this.stage.show(this.island);
-    }
-    const key = r.settings.station3;
-    if (key !== this.routeKey) {
-      this.routeKey = key;
-      this.island.setRoute(routeStations(r.settings));
-    }
-    return this.island;
+  /** The group's island; rebuilt when the group, its task variant or the route changes. */
+  private ensureSession(r: RoomView, g: GroupView): IslandSession {
+    const key = `${g.id}|${g.variant}|${r.settings.station3}`;
+    if (this.session && key === this.sessionKey) return this.session;
+    this.session?.dispose();
+    this.deco?.dispose();
+    this.deco = null;
+    this.sessionKey = key;
+    const members = r.players.filter((p) => p.groupId === g.id);
+    const me = this.rc.me!;
+    const color = MEMBER_COLORS[Math.max(0, members.findIndex((p) => p.id === me.id)) % MEMBER_COLORS.length];
+    const session = new IslandSession({
+      stage: this.stage,
+      route: routeStations(r.settings),
+      variantIndex: g.variant,
+      backendFor: (id) => this.rc.backend(g.id, id),
+      subtitle: `${groupName(g.id)} · ${r.settings.title || "Trosečníci mechaniky"}`,
+      player: { name: me.name, color },
+      canOpen: (id) => this.canOpen(id),
+      onAt: (id) => {
+        this.rc.send({ type: "at", stationId: id });
+        this.renderHud();
+      },
+      onMove: (x, z, rr) => this.rc.send({ type: "pos", x, z, r: rr }),
+    });
+    if (me.pos) session.world.placePlayer(me.pos[0], me.pos[1], me.pos[2]);
+    this.el.insertBefore(session.el, this.overlay);
+    this.session = session;
+    return session;
+  }
+
+  private canOpen(id: StationId): string | null {
+    const r = this.rc.room;
+    const g = this.group;
+    if (!r || !g) return "Připojování…";
+    if (r.phase === "lobby") return "Hra ještě nezačala – počkejte na učitele.";
+    if (r.phase === "paused") return "Hra je pozastavená.";
+    // After the end the stations can still be looked at (read-only).
+    return blockReason("running", r.settings, (s) => !!g.stations[s]?.solved, id);
+  }
+
+  private syncPeers(): void {
+    const r = this.rc.room;
+    const g = this.group;
+    if (!r || !g || !this.session) return;
+    const members = r.players.filter((p) => p.groupId === g.id);
+    const peers: Peer[] = [];
+    members.forEach((p, i) => {
+      if (p.id === this.rc.playerId || !p.online || !p.pos) return;
+      peers.push({ id: p.id, name: p.name, color: MEMBER_COLORS[i % MEMBER_COLORS.length], x: p.pos[0], z: p.pos[1], r: p.pos[2] });
+    });
+    this.session.setPeers(peers);
   }
 
   private render(): void {
@@ -87,26 +128,28 @@ export class StudentScreen {
       );
       return;
     }
-    const island = this.ensureIsland(r);
     const g = this.group;
-    // Moved to another group / removed from the group while a station was open.
-    if (this.station && this.station.groupId !== g?.id) this.closeStation(false);
-    this.stage.controls.autoRotate = !g;
-    this.stage.controls.autoRotateSpeed = 0.4;
-    if (g) {
-      const members = r.players.filter((p) => p.groupId === g.id);
-      island.setPresence(members.filter((p) => p.online).map((p) => ({ id: p.id, name: p.name, at: p.at, color: MEMBER_COLORS[members.indexOf(p) % MEMBER_COLORS.length] })));
-      const states = new Map<StationId, SiteState>();
-      for (const st of routeStations(r.settings)) {
-        const solved = !!g.stations[st.id]?.solved;
-        const routeLock = blockReason("running", r.settings, (id) => !!g.stations[id]?.solved, st.id);
-        states.set(st.id, solved ? "solved" : routeLock ? "locked" : "open");
+    if (!g) {
+      // No group yet: island backdrop and the group picker.
+      if (this.session) {
+        this.session.dispose();
+        this.session = null;
+        this.sessionKey = "";
       }
-      island.setStates(states);
-      island.setEscaped(g.escapedAt !== null);
-    } else {
-      island.setPresence([]);
+      if (!this.deco) this.deco = backdrop(this.stage);
+      this.hud.replaceChildren();
+      this.showOverlay(this.groupPicker(r));
+      return;
     }
+    const session = this.ensureSession(r, g);
+    const states = new Map<StationId, SiteState>();
+    for (const st of routeStations(r.settings)) {
+      const solved = !!g.stations[st.id]?.solved;
+      const routeLock = blockReason("running", r.settings, (id) => !!g.stations[id]?.solved, st.id);
+      states.set(st.id, solved ? "solved" : routeLock || r.phase === "lobby" ? "locked" : "open");
+    }
+    session.setStates(states);
+    this.syncPeers();
     this.renderHud();
     this.renderOverlay(r, g);
   }
@@ -114,7 +157,7 @@ export class StudentScreen {
   private renderHud(): void {
     const r = this.rc.room;
     const g = this.group;
-    if (!r || !g || this.station) {
+    if (!r || !g || this.session?.openStationId) {
       this.hud.replaceChildren();
       return;
     }
@@ -126,13 +169,7 @@ export class StudentScreen {
       const routeLock = blockReason("running", r.settings, (id) => !!g.stations[id]?.solved, st.id);
       const cls = s?.solved ? "chip-ok" : routeLock ? "chip-locked" : s?.opened ? "chip-open" : "";
       const sub = s?.solved ? "✓" : s?.opened && limit ? mmss(Math.max(0, limit - ms)) : routeLock ? "🔒" : "";
-      return h(
-        "button",
-        { class: `chip ${cls}`, attrs: { type: "button", title: st.title }, on: { click: () => this.openStation(st.id) } },
-        h("b", { text: String(st.number) }),
-        h("span", { class: "chip-title", text: st.title }),
-        sub ? h("small", { text: sub }) : null,
-      );
+      return h("div", { class: `chip ${cls}`, title: st.title }, h("b", { text: String(st.number) }), h("span", { class: "chip-title", text: st.title }), sub ? h("small", { text: sub }) : null);
     });
     setChildren(
       this.hud,
@@ -155,14 +192,13 @@ export class StudentScreen {
         ),
       ),
       h("div", { class: "hud-card hud-route" }, ...chips),
-      r.phase === "running" && !g.escapedAt ? h("div", { class: "hud-hint", text: "Klikněte na stanoviště na ostrově." }) : null,
+      r.phase === "lobby" ? h("div", { class: "hud-banner", text: "Čekáme, až učitel spustí hru. Zatím si můžete projít ostrov." }) : null,
       this.rc.status !== "open" ? h("div", { class: "hud-net", text: "Obnovuji spojení se serverem…" }) : null,
     );
   }
 
-  private renderOverlay(r: RoomView, g: GroupView | null): void {
-    if (this.station) return this.hideOverlay();
-    if (!g) return this.showOverlay(this.groupPicker(r));
+  private renderOverlay(r: RoomView, g: GroupView): void {
+    if (this.session?.openStationId) return this.hideOverlay();
     if (g.escapedAt !== null)
       return this.showOverlay(
         h(
@@ -174,16 +210,6 @@ export class StudentScreen {
           h("button", { class: "btn", text: "Prohlédnout ostrov", attrs: { type: "button" }, on: { click: () => this.hideOverlay() } }),
         ),
         true,
-      );
-    if (r.phase === "lobby")
-      return this.showOverlay(
-        h(
-          "div",
-          { class: "card" },
-          h("h2", { text: `Jste ve skupině ${g.id + 1}` }),
-          h("p", { text: "Počkejte, až učitel spustí hru. Mezitím se domluvte, kdo bude co ovládat – stanoviště sdílíte celá skupina." }),
-          h("button", { class: "btn btn-ghost", text: "Změnit skupinu", attrs: { type: "button" }, on: { click: () => this.rc.send({ type: "leave" }) } }),
-        ),
       );
     if (r.phase === "paused")
       return this.showOverlay(h("div", { class: "card" }, h("h2", { text: "⏸ Hra je pozastavená" }), h("p", { text: "Učitel hru na chvíli zastavil. Čas na stanovištích stojí." })));
@@ -201,7 +227,6 @@ export class StudentScreen {
     this.hideOverlay();
   }
 
-  private dismissed = "";
   private showOverlay(content: HTMLElement, dismissible = false): void {
     const key = content.textContent ?? "";
     if (dismissible && this.dismissed === key) return this.hideOverlay();
@@ -238,46 +263,5 @@ export class StudentScreen {
         }),
       ),
     );
-  }
-
-  // ---------- stations ----------
-
-  private openStation(id: StationId): void {
-    const r = this.rc.room;
-    const g = this.group;
-    if (!r || !g || this.station || this.opening) return;
-    if (r.phase === "lobby") return toast("Hra ještě nezačala.", "warn");
-    const routeLock = blockReason("running", r.settings, (s) => !!g.stations[s]?.solved, id);
-    if (routeLock) return toast(routeLock, "warn");
-    const client = STATION_CLIENTS[id];
-    this.rc.send({ type: "at", stationId: id });
-    this.opening = true;
-    const focus = this.island?.focusOf(id);
-    if (focus) this.stage.flyTo(focus.position, focus.target, 0.8);
-    window.setTimeout(() => {
-      this.opening = false;
-      const g2 = this.group;
-      if (!g2 || g2.id !== g.id) return;
-      const screen = new StationScreen({
-        stage: this.stage,
-        client,
-        variantIndex: g2.variant,
-        backend: this.rc.backend(g2.id, id),
-        subtitle: `${groupName(g2.id)} · ${r.settings.title || "Trosečníci mechaniky"}`,
-        onBack: () => this.closeStation(true),
-      });
-      this.station = { id, screen, groupId: g2.id };
-      this.el.append(screen.el);
-      this.render();
-    }, focus ? 750 : 0);
-  }
-
-  private closeStation(sendAt: boolean): void {
-    if (!this.station) return;
-    this.station.screen.dispose();
-    this.station = null;
-    if (sendAt) this.rc.send({ type: "at", stationId: null });
-    if (this.island) this.stage.show(this.island);
-    this.render();
   }
 }

@@ -1,7 +1,7 @@
 // Offline backend: runs the shared station runtime in the browser (teacher preview, development sandbox).
 import { attempt, newRecord, open, reset, setParams, settle, stateView, type StationRecord } from "../../shared/runtime";
 import type { AnyStationDef } from "../../shared/stations/types";
-import type { StationBackend, StationEvent } from "./screen";
+import type { StationBackend, StationEvent } from "./host";
 
 export class LocalBackend implements StationBackend {
   readonly me = "local";

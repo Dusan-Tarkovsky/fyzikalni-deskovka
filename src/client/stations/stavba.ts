@@ -1,6 +1,6 @@
 // Stanoviště 3 – Stavba přístřešku, stavebnice: the node grid, clicking sticks together, and the load / gale /
 // rain test (rules: shared/stations/stavba.ts). Selection and hover are local UI state; only the bars are synced.
-import { BoxGeometry, CylinderGeometry, Group, Mesh, Plane, Raycaster, Scene, Vector2, Vector3, type Material } from "three";
+import { BoxGeometry, CylinderGeometry, Group, Matrix4, Mesh, Plane, Raycaster, Vector2, Vector3, type Material } from "three";
 import { f2 } from "../../shared/format";
 import {
   NODES,
@@ -20,7 +20,7 @@ import {
   type StavbaParams,
   type StavbaVariant,
 } from "../../shared/stations/stavba";
-import { Arrow, PAL, alignBetween, at, ball, beach, box, crate, cyl, environment, label, mat, pebbles, rng } from "../render/kit";
+import { Arrow, PAL, alignBetween, at, ball, box, crate, cyl, label, mat, pebbles, rng } from "../render/kit";
 import { button, note } from "../ui/controls";
 import { h } from "../ui/dom";
 import { Timeline } from "./anim";
@@ -72,19 +72,9 @@ export const stavbaClient: StationClient<StavbaVariant, StavbaParams, StavbaOutc
   create(ctx) {
     const v = ctx.variant;
     let p: StavbaParams = stavba.defaultParams(v);
-    const scene = new Scene();
-    environment(scene, { shadowRadius: 5, center: new Vector3(0, 1, 0) });
-    const sea = beach(scene, {
-      seed: 33,
-      seaZ: -6,
-      palms: [
-        [-4.2, -2.5, 3.6],
-        [4.0, -2.8, 3.2],
-        [-3.0, -4.0, 4.0],
-        [5.2, -1.2, 3.8],
-      ],
-    });
-    scene.add(pebbles(5, 45, -6, 6, -4, 3, (x, z) => Math.abs(x) < 2.2 && Math.abs(z) < 1.2));
+    const scene = ctx.root;
+    // Pebbles only on the flat sand of the site (r < 6), clear of the building area.
+    scene.add(pebbles(5, 45, -5.5, 5.5, -4, 3, (x, z) => (Math.abs(x) < 2.2 && Math.abs(z) < 1.2) || x * x + z * z > 30));
 
     // Protected supplies: mat as wide as the band to cover, crate on it (a darker copy when wet), puddle.
     scene.add(at(box(2 * v.kryti, 0.02, 0.8, C.mat), 0, 0.01, 0));
@@ -103,10 +93,13 @@ export const stavbaClient: StationClient<StavbaVariant, StavbaParams, StavbaOutc
       scene.add(n);
       if (nodeJ(k) === 0) scene.add(at(cyl(0.03, 0.12, C.peg, 6), nodeX(k), -0.04, ZB));
     }
+    // Row labels help only while building; labels draw over everything, so they stay hidden in the walking view.
+    const rowLabels = new Group();
+    scene.add(rowLabels);
     for (let j = 0; j < STAVBA.NY; j++) {
       const l = label(`${j + 1}. řada`, { size: 0.15, color: j >= STAVBA.Y_STRECHA ? "#1f5f2a" : "#3a3a3a" });
       l.position.set(STAVBA.X0 - 0.55, j === 0 ? 0.12 : nodeY(j * STAVBA.NX), ZF);
-      scene.add(l);
+      rowLabels.add(l);
     }
 
     // Sticks: unit-length meshes sharing geometry, stretched between the current node positions.
@@ -271,14 +264,18 @@ export const stavbaClient: StationClient<StavbaVariant, StavbaParams, StavbaOutc
     const controls = h("div", { class: "ctl-group" }, counter.el, zbourat.el);
 
     // ----- clicking nodes -----
+    // The pointer ray is moved into station-local space (the root is placed and rotated on the island), then meets
+    // the front frame plane z = ZF.
     const ray = new Raycaster();
     const plane = new Plane(new Vector3(0, 0, 1), -ZF);
     const ndc = new Vector2();
     const hit = new Vector3();
+    const toLocal = new Matrix4();
     const pick = (e: PointerEvent): number => {
       const r = ctx.canvas.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, ctx.camera);
+      ray.ray.applyMatrix4(toLocal.copy(ctx.root.matrixWorld).invert());
       if (!ray.ray.intersectPlane(plane, hit)) return -1;
       let best = -1;
       let bd = PICK_R;
@@ -327,7 +324,7 @@ export const stavbaClient: StationClient<StavbaVariant, StavbaParams, StavbaOutc
 
     let pressing = false;
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || ctx.locked()) return;
+      if (e.button !== 0 || !ctx.active() || ctx.locked()) return;
       const k = pick(e);
       if (k < 0) return;
       pressing = true;
@@ -340,6 +337,10 @@ export const stavbaClient: StationClient<StavbaVariant, StavbaParams, StavbaOutc
       ctx.setOrbit(true);
     };
     const onMove = (e: PointerEvent) => {
+      if (!ctx.active()) {
+        onLeave();
+        return;
+      }
       const k = ctx.locked() ? -1 : pick(e);
       ctx.canvas.style.cursor = k >= 0 ? "pointer" : "";
       if (k !== hover) {
@@ -396,7 +397,6 @@ export const stavbaClient: StationClient<StavbaVariant, StavbaParams, StavbaOutc
     paint();
 
     return {
-      scene,
       camera: { position: [-1.0, 2.4, 6.4], target: [0.05, 1.25, 0], fov: 45, minDistance: 3.5, maxDistance: 12 },
       controls,
       info: () =>
@@ -511,9 +511,9 @@ export const stavbaClient: StationClient<StavbaVariant, StavbaParams, StavbaOutc
         sel = -1;
         paint();
       },
-      update(dt, time) {
+      update(dt) {
+        rowLabels.visible = ctx.active();
         tl.update(dt);
-        sea.update(time);
       },
       dispose() {
         tl.cancel();

@@ -2,7 +2,7 @@
 
 Webová aplikace pro výuku mechaniky. Skupiny studentů (1–4 lidé) ztroskotaly na ostrově. Aby odpluly, musí vyřešit pět stanovišť: páku, hydraulický zvedák, nakloněnou rovinu nebo stavbu přístřešku, kladkostroj a nakonec vor podle Archimédova zákona.
 
-- **3D ve stylu low-poly** (three.js): ostrov se stanovišti, každé stanoviště má vlastní animovanou scénu.
+- **3D ve stylu low-poly** (three.js): stanoviště stojí přímo na ostrově (pláž, pobřeží, rokle pro kladkostroj). Studenti po ostrově chodí (WASD / šipky, na tabletu klepnutím), u stanoviště stisknou **E** a kamera najede na úlohu. Spoluhráče ze skupiny vidí chodit po ostrově.
 - **Učitel** vytvoří místnost a ukáže studentům kód. Na nástěnce vidí skupiny a průběh na každém stanovišti (pokusy, čas, vyřešeno). Může hru spustit, pozastavit nebo ukončit, přesouvat a odebírat studenty, přidat skupině čas a stáhnout výsledky v CSV.
 - **Student** zadá kód a jméno a vybere si skupinu. Stanoviště sdílí celá skupina: když jeden posune posuvník, ostatní to vidí.
 - **Server vyhodnocuje každý pokus.** Klient posílá jen nastavení (validované podle mřížky posuvníků). Výsledek, záznam pokusů, časový limit a odemykání stanovišť určuje server.
@@ -31,7 +31,8 @@ npm test           # pravidla stanovišť + end-to-end test serveru
 npm run typecheck
 ```
 
-- Náhled stanoviště bez místnosti: `http://localhost:5173/?nahled=paka&v=0`. Parametr `v` je zadání skupiny 0–3, volitelně `&cas=600` zapne časový limit.
+- Náhled bez místnosti: `http://localhost:5173/?nahled=paka&v=0` otevře offline ostrov se zvoleným stanovištěm (ostatní stanoviště jdou obejít pěšky). Parametr `v` je zadání skupiny 0–3, volitelně `&cas=600` zapne časový limit.
+- Terén pod každým stanovištěm popisuje `SITE_SHAPES` v `src/client/render/world.ts`; scéna stanoviště přidává jen svoje vybavení do `ctx.root`.
 - Odkazy na náhledy jsou i na stránce `/lektor`.
 - Nové stanoviště:
   1. Pravidla napiš do `src/shared/stations/<id>.ts`, scénu do `src/client/stations/<id>.ts`.

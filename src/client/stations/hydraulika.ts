@@ -1,7 +1,7 @@
 // Stanoviště 2 – Hydraulický zvedák: scene, controls, graph and notes (rules: shared/stations/hydraulika.ts).
 // The radio is wedged under a riveted fuselage sheet that rests on the big piston (S2) and a stone; the team pumps
 // the small piston (S1) on the left. Both cylinders are drawn with radius 2·√(S/π) (2× enlarged, as in the original).
-import { Group, Mesh, Scene, Vector3 } from "three";
+import { Group, Mesh, Vector3 } from "three";
 import { f0, f1, f2, smoothstep } from "../../shared/format";
 import {
   hydraulika,
@@ -14,7 +14,7 @@ import {
   type HydraulikaParams,
   type HydraulikaVariant,
 } from "../../shared/stations/hydraulika";
-import { Arrow, PAL, at, beach, box, cyl, environment, label, mat, pebbles, rock, rod } from "../render/kit";
+import { Arrow, PAL, at, box, cyl, label, mat, pebbles, rock, rod } from "../render/kit";
 import { slider } from "../ui/controls";
 import { h } from "../ui/dom";
 import { GC, sample } from "../ui/graph";
@@ -105,18 +105,7 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
     let p: HydraulikaParams = hydraulika.defaultParams(v);
     let dy1 = 0; // small-piston push-down
     let lift = 0; // big-piston (sheet) lift [m]
-    const scene = new Scene();
-    environment(scene, { shadowRadius: 7, center: new Vector3(0, 0, -0.5) });
-    const sea = beach(scene, {
-      seed: 23,
-      seaZ: -6,
-      palms: [
-        [-6.2, -4.6, 3.8],
-        [6.8, -4.2, 3.4],
-        [-7.4, -1.4, 3.2],
-        [5.6, -5.4, 4.1],
-      ],
-    });
+    const scene = ctx.root;
     scene.add(
       pebbles(5, 60, -5, 5, -1.9, 3, (x, z) => (Math.abs(z) < 0.9 && x > -2.3 && x < 2.6) || (Math.abs(z - 1.2) < 0.4 && Math.abs(x - 3) < 0.6)),
     );
@@ -278,7 +267,6 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
     }
 
     return {
-      scene,
       camera: { position: [0.3, 1.3, 5.1], target: [0.3, 0.4, 0.3], fov: 45, minDistance: 2, maxDistance: 10 },
       controls,
       info: () =>
@@ -347,9 +335,8 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
         setRadio(0);
         geometry();
       },
-      update(dt, time) {
+      update(dt) {
         tl.update(dt);
-        sea.update(time);
       },
       graph(gp) {
         const Fz = hydraulikaF2(v) / 1000;

@@ -1,10 +1,11 @@
 // Stanoviště 4 – Kladky a kladkostroje: scene, controls, graph and notes (rules: shared/stations/kladky.ts).
-// A rocky gorge between two cliffs; a beam on two A-frames spans it. The crate lies on the gorge floor, the pulley
-// block hangs from the beam and the rope runs to the team on the right ledge.
-import { Group, Scene, Vector3, type Mesh, type Object3D } from "three";
+// The island terrain carves the ravine (plateau y = 3.1, floor y ≈ 0 for |x| < 1.4, see world.ts SITE_SHAPES); the
+// station adds crisp rock walls near the apparatus, rubble, a beam on two A-frames across the ravine, the crate on the
+// floor, the pulley block hanging from the beam and the team on the right ledge.
+import { Group, Vector3, type Mesh, type Object3D } from "three";
 import { f1, f2 } from "../../shared/format";
 import { kladky, KLADKY, kladkyN, kladkyPlatne, kladkySila, type KladkyOutcome, type KladkyParams, type KladkyVariant } from "../../shared/stations/kladky";
-import { Arrow, PAL, alignBetween, at, ball, box, bush, crate, cyl, disposeTree, environment, label, palm, pebbles, person, rng, rock, rod } from "../render/kit";
+import { Arrow, PAL, alignBetween, at, ball, box, crate, cyl, disposeTree, label, pebbles, person, rng, rock, rod } from "../render/kit";
 import { note, slider } from "../ui/controls";
 import { h } from "../ui/dom";
 import { GC, sample } from "../ui/graph";
@@ -29,7 +30,14 @@ const CRATE_X_END = 2.05; // crate on the right ledge after a success
 
 const C_CLIFF = 0x8c8073;
 const C_CLIFF2 = 0x7a6e61;
-const C_FLOOR = 0x665e54;
+const C_FLOOR = 0x7d7468;
+const C_RIM = 0x62a944;
+/** Rock wall blocks: from the ravine edge outwards over the terrain's wall slope, top just above the plateau. */
+const WALL_X0 = 1.4;
+const WALL_X1 = 2.7;
+const WALL_TOP = LEDGE_Y + 0.02;
+const WALL_Z0 = -8;
+const WALL_Z1 = 8;
 const C_WOOD = 0x80542e;
 const C_FIXED = 0x59596a;
 const C_MOVABLE = 0x8c8c99;
@@ -83,46 +91,43 @@ Kladkostroje najdeme u jeřábů, na lodích, v horolezectví nebo v tělocvičn
     const v = ctx.variant;
     const fg = v.m * v.g;
     let p: KladkyParams = kladky.defaultParams(v);
-    const scene = new Scene();
-    environment(scene, { shadowRadius: 8, center: new Vector3(0.6, 2, 0), fogNear: 25, fogFar: 70 });
+    const root = ctx.root;
 
-    // ----- gorge: floor, two cliffs with grass on top, rocks on the walls and the floor -----
-    scene.add(at(box(22, 0.3, 14, C_FLOOR), 0, -0.15, -2));
-    scene.add(at(box(7.6, 3.0, 8, C_CLIFF), -5.2, 1.5, -2));
-    scene.add(at(box(7.6, 3.0, 8, C_CLIFF), 5.2, 1.5, -2));
-    scene.add(at(box(7.6, 0.1, 8, PAL.grass), -5.2, 3.05, -2));
-    scene.add(at(box(7.6, 0.1, 8, PAL.grass), 5.2, 3.05, -2));
+    // ----- ravine walls near the apparatus (hide the terrain's one-cell slope), rocks on the walls and the floor -----
+    const wallH = WALL_TOP + 0.3;
+    for (const side of [-1, 1]) {
+      const wall = box(WALL_X1 - WALL_X0, wallH, WALL_Z1 - WALL_Z0, C_CLIFF);
+      wall.position.set((side * (WALL_X0 + WALL_X1)) / 2, WALL_TOP - wallH / 2, (WALL_Z0 + WALL_Z1) / 2);
+      const strata = box(0.02, 0.18, WALL_Z1 - WALL_Z0 - 0.02, C_CLIFF2);
+      strata.position.set(side * (WALL_X0 - 0.005), 1.7, (WALL_Z0 + WALL_Z1) / 2);
+      // Grass on the rim, matching the island's plateau colour, so the wall tops blend into the terrain.
+      const cap = box(WALL_X1 - WALL_X0 + 0.02, 0.04, WALL_Z1 - WALL_Z0 + 0.02, C_RIM);
+      cap.position.set((side * (WALL_X0 + WALL_X1)) / 2, WALL_TOP, (WALL_Z0 + WALL_Z1) / 2);
+      root.add(wall, strata, cap);
+    }
+    // Gravel floor of the ravine (the terrain floor lies at y = −0.02).
+    root.add(at(box(2 * WALL_X0, 0.04, WALL_Z1 - WALL_Z0, C_FLOOR), 0, -0.015, (WALL_Z0 + WALL_Z1) / 2));
     const r = rng(404);
     for (let k = 0; k < 14; k++)
       for (const side of [-1, 1]) {
         const rad = 0.15 + 0.1 * r();
         const s = rock(rad * 1.2, rad, rad * 1.1, 40 + k * 2 + (side > 0 ? 1 : 0), r() < 0.5 ? C_CLIFF2 : 0x857a6c);
         s.position.set(side * (1.4 + 0.1 * r() - rad * 0.35), 0.2 * k + 0.1, -1.8 + 3.6 * r());
-        scene.add(s);
+        root.add(s);
       }
     // A rubble slope along the back of the gorge floor.
     for (let k = 0; k < 10; k++) {
       const s = rock(0.25 + 0.2 * r(), 0.2 + 0.25 * r(), 0.25 + 0.15 * r(), 90 + k, k % 2 ? C_CLIFF2 : C_CLIFF);
       s.position.set(-1.1 + 2.2 * r(), s.position.y, -3.2 - 1.8 * r());
-      scene.add(s);
+      root.add(s);
     }
     for (let k = 0; k < 8; k++) {
       const x = -1.0 + 2.0 * r();
       const z = -1.5 + 3 * r();
       if (Math.abs(x) < 0.85 && Math.abs(z) < 0.6) continue; // keep the crate's spot clear
-      scene.add(at(rock(0.1 + 0.12 * r(), 0.08 + 0.08 * r(), 0.1 + 0.1 * r(), 60 + k, C_CLIFF2), x, 0, z));
+      root.add(at(rock(0.1 + 0.12 * r(), 0.08 + 0.08 * r(), 0.1 + 0.1 * r(), 60 + k, C_CLIFF2), x, 0, z));
     }
-    scene.add(pebbles(17, 40, -5, 5, 2.2, 5, (x) => Math.abs(x) < 0.2));
-    for (const [x, z, hh] of [
-      [-4.2, -2.6, 3.4],
-      [-6.5, -4.0, 4.0],
-      [6.4, -3.2, 3.6],
-    ] as const) {
-      const pt = palm(hh, Math.round(x * 13 + z * 7), 0.3);
-      pt.position.set(x, LEDGE_Y, z);
-      scene.add(pt);
-    }
-    scene.add(at(bush(0.6, 5), -2.6, LEDGE_Y, -1.4), at(bush(0.5, 6), 2.6, LEDGE_Y, -1.6), at(bush(0.7, 7), 5.6, LEDGE_Y, -0.8));
+    root.add(pebbles(17, 30, -1.2, 1.2, 0.8, 5, (x, z) => Math.abs(x) < 0.85 && z < 1));
 
     // ----- beam on two A-frames (legs wide apart in z so the crate passes between them onto the ledge) -----
     for (const [x0, x1] of [
@@ -130,9 +135,9 @@ Kladkostroje najdeme u jeřábů, na lodích, v horolezectví nebo v tělocvičn
       [1.9, 1.7],
     ] as const) {
       const top = new Vector3(x1, Y_BREVNO, 0);
-      for (const z of [-1.3, 1.3]) scene.add(rod(new Vector3(x0, LEDGE_Y - 0.05, z), top, 0.08, C_WOOD, 7));
+      for (const z of [-1.3, 1.3]) root.add(rod(new Vector3(x0, LEDGE_Y - 0.05, z), top, 0.08, C_WOOD, 7));
     }
-    scene.add(rod(new Vector3(-1.8, Y_BREVNO, 0), new Vector3(2.0, Y_BREVNO, 0), 0.1, C_WOOD, 8));
+    root.add(rod(new Vector3(-1.8, Y_BREVNO, 0), new Vector3(2.0, Y_BREVNO, 0), 0.1, C_WOOD, 8));
 
     // ----- the team on the right ledge, the rope coil behind them -----
     const p1 = person({ shirt: 0xd95933, height: PERSON_H, reach: true });
@@ -140,28 +145,28 @@ Kladkostroje najdeme u jeřábů, na lodích, v horolezectví nebo v tělocvičn
     p1.position.set(TYM_X, LEDGE_Y, 0);
     p2.position.set(TYM2_X, LEDGE_Y, 0);
     p1.rotation.y = p2.rotation.y = Math.PI; // facing the gorge (−x)
-    scene.add(p1, p2);
+    root.add(p1, p2);
     const coil = cyl(0.25, 1, PAL.rope, 12);
     coil.position.copy(COIL);
-    scene.add(coil);
+    root.add(coil);
     const coilRing = cyl(0.27, 0.03, 0xb89b5c, 12);
-    scene.add(coilRing);
-    scene.add(rod(RUKA, RUKA2, ROPE_R, PAL.rope));
+    root.add(coilRing);
+    root.add(rod(RUKA, RUKA2, ROPE_R, PAL.rope));
     const tailMid = new Vector3(3.6, 3.45, 0.45);
-    scene.add(rod(RUKA2, tailMid, ROPE_R, PAL.rope));
+    root.add(rod(RUKA2, tailMid, ROPE_R, PAL.rope));
     const tail = rod(tailMid, COIL, ROPE_R, PAL.rope);
-    scene.add(tail);
+    root.add(tail);
 
     // ----- crate -----
     const crateG = crate(CRATE_W, CRATE_H, CRATE_D, 0x99662f);
-    scene.add(crateG);
+    root.add(crateG);
 
     // ----- force arrows -----
     const sipG = new Arrow(PAL.red, 0.04);
     const lblG = label("F_{g}", { size: 0.4, color: "#c0281e", background: null });
     const sipF = new Arrow(0x1a991a, 0.04);
     const lblF = label("F", { size: 0.4, color: "#007300", background: null });
-    scene.add(sipG, lblG, sipF, lblF);
+    root.add(sipG, lblG, sipF, lblF);
 
     // ----- pulley block, rebuilt from the set-up -----
     let block = new Group();
@@ -187,13 +192,13 @@ Kladkostroje najdeme u jeřábů, na lodích, v horolezectví nebo v tělocvičn
       const key = `${pp.pevne}/${pp.volne}`;
       if (key === built) return;
       built = key;
-      scene.remove(block);
+      root.remove(block);
       disposeTree(block);
       block = new Group();
       lower = new Group();
       ropes = [];
       block.add(lower);
-      scene.add(block);
+      root.add(block);
       n = kladkyN(pp);
       const yHang = Y_BREVNO - 0.06;
       if (!kladkyPlatne(pp)) {
@@ -333,7 +338,6 @@ Kladkostroje najdeme u jeřábů, na lodích, v horolezectví nebo v tělocvičn
     idle();
 
     return {
-      scene,
       camera: { position: [-0.75, 3.6, 9.3], target: [0.6, 2.4, 0], fov: 45, minDistance: 5, maxDistance: 16 },
       controls,
       info: () =>

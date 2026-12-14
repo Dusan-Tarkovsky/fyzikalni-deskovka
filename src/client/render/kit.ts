@@ -350,24 +350,6 @@ export function bush(size: number, seed: number, color: ColorRepresentation = PA
 
 // ---------- ground and water ----------
 
-/** Sand ground (w × d) with gentle bumps and faceted colour; top at y ≈ 0. `flat` keeps a flat rectangle around (cx, cz). */
-export function sandGround(w: number, d: number, seed = 1, color: ColorRepresentation = PAL.sand, bump = 0.04): Mesh {
-  const seg = Math.max(4, Math.round(Math.max(w, d) / 1.5));
-  const g = new PlaneGeometry(w, d, seg, Math.max(4, Math.round((seg * d) / w)));
-  g.rotateX(-Math.PI / 2);
-  const pos = g.getAttribute("position");
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      z = pos.getZ(i);
-    const edge = Math.abs(x) > w / 2 - 0.01 || Math.abs(z) > d / 2 - 0.01;
-    pos.setY(i, edge ? -0.02 : (hash3(x, seed, z) - 0.5) * bump - 0.01);
-  }
-  const m = new Mesh(paint(g, color, 0.035, seed), mat(0xffffff, { vertexColors: true }));
-  m.geometry.computeVertexNormals();
-  m.receiveShadow = true;
-  return m;
-}
-
 export interface Water {
   mesh: Mesh;
   update(t: number): void;
@@ -440,26 +422,6 @@ export function environment(scene: Scene, o: EnvOptions = {}): DirectionalLight 
   cam.far = 90;
   scene.add(sun, sun.target);
   return sun;
-}
-
-/** Standard station backdrop: sand ground, sea behind (−z), a few palms and pebbles. Returns the water for animation. */
-export function beach(scene: Scene, o: { seed?: number; seaZ?: number; width?: number; palms?: [number, number, number][] } = {}): Water {
-  const seed = o.seed ?? 7;
-  const seaZ = o.seaZ ?? -6;
-  const width = o.width ?? 60;
-  const sand = sandGround(width, 30, seed);
-  sand.position.set(0, 0, seaZ + 15);
-  scene.add(sand);
-  const sea = water(width * 2, 60, { amp: 0.05 });
-  sea.mesh.position.set(0, -0.12, seaZ - 30 + 0.5);
-  scene.add(sea.mesh);
-  for (const [x, z, h] of o.palms ?? []) {
-    const p = palm(h, Math.round(x * 13 + z * 7 + seed), 0.3);
-    p.position.set(x, 0, z);
-    p.rotation.y = hash3(x, z, seed) * 6.28;
-    scene.add(p);
-  }
-  return sea;
 }
 
 // ---------- props ----------

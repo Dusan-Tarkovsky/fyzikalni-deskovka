@@ -4,7 +4,7 @@ import type { ClientMessage, HelloMessage, ServerMessage } from "../shared/proto
 import { blockReason, type Notice, type RoomView, type StationStateView } from "../shared/room";
 import type { StationId } from "../shared/stations/types";
 import { Net, type NetStatus } from "./net";
-import type { StationBackend, StationEvent } from "./stations/screen";
+import type { StationBackend, StationEvent } from "./stations/host";
 
 type Listener = () => void;
 
@@ -19,6 +19,8 @@ export class RoomClient {
   private stationListeners = new Set<(groupId: number, stationId: StationId, ev: StationEvent) => void>();
   private listeners = new Set<Listener>();
   lastError: { code: string; message: string } | null = null;
+  /** A group member walked (cheap path: no full re-render). */
+  onPos: ((playerId: string) => void) | null = null;
   notices: ((n: Notice, stationId: StationId | null) => void) | null = null;
 
   constructor(hello: HelloMessage) {
@@ -92,6 +94,12 @@ export class RoomClient {
         this.notices?.(m.notice, m.stationId);
         if (m.stationId) for (const fn of this.stationListeners) fn(-1, m.stationId, { kind: "notice", notice: m.notice });
         return;
+      case "pos": {
+        const p = this.room?.players.find((x) => x.id === m.playerId);
+        if (p) p.pos = [m.x, m.z, m.r];
+        this.onPos?.(m.playerId);
+        return;
+      }
       case "error":
         this.lastError = { code: m.code, message: m.message };
         this.notices?.({ text: m.message, tone: "bad" }, null);

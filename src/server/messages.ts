@@ -129,6 +129,11 @@ export function parseClientMessage(data: string): ClientMessage | null {
     case "at":
       if (m.stationId === null) return { type: "at", stationId: null };
       return isStationId(m.stationId) ? { type: "at", stationId: m.stationId } : null;
+    case "pos": {
+      const ok = (v: unknown, lim: number) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim;
+      if (!ok(m.x, 100) || !ok(m.z, 100) || !ok(m.r, 100)) return null;
+      return { type: "pos", x: m.x as number, z: m.z as number, r: m.r as number };
+    }
     case "params":
       if (!isStationId(m.stationId) || !("params" in m)) return null;
       return { type: "params", stationId: m.stationId, params: m.params };

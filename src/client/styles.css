@@ -1108,3 +1108,76 @@ a.btn {
 .toast.out {
   opacity: 0;
 }
+
+/* ---------- walking on the island ---------- */
+#ui > .island-ui,
+.student > .island-ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.island-ui > * {
+  pointer-events: auto;
+}
+.prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--card);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 10px 14px 10px 18px;
+}
+.prompt-title {
+  font-weight: 800;
+}
+.prompt-lock {
+  color: var(--warn);
+  font-weight: 600;
+}
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink);
+  font: 700 0.85em ui-monospace, Consolas, monospace;
+  margin-right: 6px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.walk-help {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  background: rgba(29, 42, 54, 0.72);
+  color: #fff;
+  border-radius: 99px;
+  padding: 6px 16px;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  pointer-events: none !important;
+}
+.station-open > .prompt,
+.station-open > .walk-help {
+  display: none;
+}
+.hud-banner {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  background: var(--sea-dark);
+  color: #fff;
+  border-radius: 99px;
+  padding: 7px 18px;
+  font-weight: 600;
+}
+.chip {
+  cursor: default;
+}

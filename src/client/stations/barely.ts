@@ -1,7 +1,7 @@
 // Stanoviště 3 – Doprava vody na vyvýšeninu – nakloněná rovina: scene, controls, graph and notes
 // (rules: shared/stations/barely.ts). The rock edge is at x = 0, the rock extends to +x, the beach and the sea to −x.
 // The barrel moves along the path coordinate s: s < 0 sand, 0..L ramp, s > L rock top.
-import { Group, Scene, Vector3, type Mesh } from "three";
+import { Color, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, PlaneGeometry, Vector3, type ColorRepresentation } from "three";
 import { f0, f2 } from "../../shared/format";
 import {
   barely,
@@ -14,7 +14,8 @@ import {
   type BarelyParams,
   type BarelyVariant,
 } from "../../shared/stations/barely";
-import { Arrow, PAL, at, barrel, box, bush, environment, label, mat, palm, pebbles, person, rock, sandGround, water } from "../render/kit";
+import { Arrow, PAL, at, barrel, box, bush, label, pebbles, person, rock } from "../render/kit";
+import { BEACH_BERM, SITE_SHAPES } from "../render/world";
 import { slider } from "../ui/controls";
 import { h } from "../ui/dom";
 import { GC, sample } from "../ui/graph";
@@ -24,9 +25,30 @@ import type { StationClient } from "./types";
 const R = 0.3; // barrel radius
 const SK = 0.0012; // force arrow scale [m per N]
 const S_START = -0.6; // barrel start on the sand, before the ramp foot
-const SEA_W = 40;
-const DEPTH = 24; // z extent of sand and sea
+const SHORE = -7.5; // island shoreline under the site; the global sea and the sea floor start here
+const DEPTH = 16; // z extent of the surf zone
+/** Where the barrel path runs on the −x side: the beach (0), beyond the shoreline the world sea surface (−BEACH_BERM;
+ *  the sea floor itself lies deeper), so a barrel left past the shoreline stands in the surf instead of on the bottom. */
+const ground = (x: number) => Math.max(SITE_SHAPES.barely.local!(x, 0), -BEACH_BERM);
 const SEAM_K = 3; // wing-sheet seams at k·1.5 m from the ramp centre, |k| ≤ 3
+const FADE = 3; // the surf strips fade out over the last 3 m at both z ends, where the site blends into the island
+
+/** Flat strip 1 m wide (x) × DEPTH (z) at y = 0, opacity `opacity` fading to 0 towards both z ends; scale x to size. */
+function surfStrip(color: ColorRepresentation, opacity: number): Mesh {
+  const g = new PlaneGeometry(1, DEPTH, 1, 16);
+  g.rotateX(-Math.PI / 2);
+  const pos = g.getAttribute("position");
+  const c = new Color(color);
+  const rgba = new Float32Array(pos.count * 4);
+  for (let i = 0; i < pos.count; i++) {
+    const a = Math.min(1, (DEPTH / 2 - Math.abs(pos.getZ(i))) / FADE);
+    rgba.set([c.r, c.g, c.b, a * opacity], i * 4);
+  }
+  g.setAttribute("color", new Float32BufferAttribute(rgba, 4));
+  const m = new Mesh(g, new MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, flatShading: true }));
+  m.receiveShadow = true;
+  return m;
+}
 
 export const barelyClient: StationClient<BarelyVariant, BarelyParams, BarelyOutcome> = {
   def: barely,
@@ -66,33 +88,30 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
     const H = v.h;
     let p: BarelyParams = barely.defaultParams(v);
     let flooding = false;
-    const scene = new Scene();
-    environment(scene, { shadowRadius: 9, center: new Vector3(-2, 0, 0) });
+    const scene = ctx.root;
 
-    // Beach towards −x, the sea's edge at x_more (a longer ramp than lmax would reach into the surf).
-    const sand = sandGround(SEA_W, DEPTH, 5);
-    sand.position.set(-3, 0, 0);
-    scene.add(sand);
-    const sea = water(SEA_W, DEPTH, { amp: 0.015, cell: 1 });
-    sea.mesh.position.y = 0.04;
-    scene.add(sea.mesh);
-    const foam = box(0.3, 0.02, DEPTH, mat(PAL.white, { opacity: 0.75 }));
-    foam.position.y = 0.045;
-    scene.add(foam);
+    // Surf zone on the beach (the island's sea starts at the shoreline x = −7,5): wet sand, then a thin water sheet
+    // from the shoreline up to the sea's edge x_more with a foam line, so a ramp longer than lmax ends in the surf.
+    const xMore = seaEdge(v);
+    const wetW = xMore + 0.9 - SHORE;
+    const wet = surfStrip(0xc9ad74, 0.9);
+    wet.scale.x = wetW;
+    wet.position.set(SHORE + wetW / 2, 0.008, 0);
+    const sea = surfStrip(PAL.sea, 0.72);
+    sea.position.y = 0.025;
+    const foam = surfStrip(PAL.white, 0.8);
+    foam.scale.x = 0.25;
+    foam.position.y = 0.035;
+    wet.renderOrder = 1;
+    sea.renderOrder = 2;
+    foam.renderOrder = 3;
+    scene.add(wet, sea, foam);
     const setSea = (xe: number) => {
-      sea.mesh.position.x = xe - SEA_W / 2;
+      sea.scale.x = Math.max(0.01, xe - SHORE);
+      sea.position.x = (xe + SHORE) / 2;
       foam.position.x = xe;
     };
 
-    for (const [x, z, ht] of [
-      [3.2, -3.0, 4.2],
-      [1.0, -4.5, 3.6],
-      [-2.5, -4.2, 3.9],
-    ] as const) {
-      const pm = palm(ht, Math.round(x * 13 + z * 7), 0.3);
-      pm.position.set(x, 0, z);
-      scene.add(pm);
-    }
     scene.add(pebbles(17, 40, -5, 5, -4, 3, (x, z) => Math.abs(z) < 1 || (x > -0.2 && Math.abs(z) < 1.8)));
 
     // The rock – the safe place above the tide.
@@ -146,7 +165,7 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
     /** Point on the barrel's path at height `off` above the surface. */
     function pathPoint(s: number, off: number): Vector3 {
       const c = run();
-      if (s < 0) return new Vector3(-c + s, off, 0);
+      if (s < 0) return new Vector3(-c + s, ground(-c + s) + off, 0);
       if (s > p.L) return new Vector3(s - p.L, H + off, 0);
       return new Vector3(-c + (s * c - off * H) / p.L, (s * H + off * c) / p.L, 0);
     }
@@ -201,10 +220,9 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
     const controls = h("div", { class: "ctl-group" }, slL.el);
 
     idle();
-    setSea(seaEdge(v));
+    setSea(xMore);
 
     return {
-      scene,
       camera: { position: [-3.3, 3.0, 14.6], target: [-3.1, 1.2, 0], fov: 45, minDistance: 5, maxDistance: 22 },
       controls,
       info: () =>
@@ -245,14 +263,13 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
         // Ramp too long: its foot lies in the surf, the waves flood up past it and wash it about. The legacy surge went to
         // foot + 1,2 m, which for very long ramps lies seawards of the edge; the surge always runs at least 0,6 m inland.
         flooding = true;
-        const edge = seaEdge(v);
-        const target = Math.max(-run() + 1.2, edge + 0.6);
+        const target = Math.max(-run() + 1.2, xMore + 0.6);
         return tl.run([
           {
             dur: 3,
             tick: (_k, t) => {
               const k = Math.min(1, t / 1.2);
-              setSea(edge + (target - edge) * k + 0.25 * Math.sin(6 * t));
+              setSea(xMore + (target - xMore) * k + 0.25 * Math.sin(6 * t));
               placeRamp(0.12 * Math.sin(9 * t) * k);
             },
           },
@@ -270,8 +287,7 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
       },
       update(dt, time) {
         tl.update(dt);
-        sea.update(time);
-        if (!flooding) setSea(seaEdge(v) + 0.12 * Math.sin(1.5 * time));
+        if (!flooding) setSea(xMore + 0.12 * Math.sin(1.5 * time));
       },
       graph(gp) {
         const Fg = barelyWeight(v);

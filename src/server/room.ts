@@ -30,6 +30,7 @@ interface Player {
   name: string;
   groupId: number | null;
   at: StationId | null;
+  pos?: [number, number, number] | null;
   joinedAt: number;
 }
 
@@ -275,6 +276,13 @@ export class Room {
         }
         return this.scheduleView();
       }
+      case "pos": {
+        p.pos = [Math.round(msg.x * 100) / 100, Math.round(msg.z * 100) / 100, Math.round(msg.r * 100) / 100];
+        if (p.groupId === null) return;
+        const out: ServerMessage = { type: "pos", playerId: p.id, x: p.pos[0], z: p.pos[1], r: p.pos[2] };
+        for (const [c, ci] of this.conns) if (c !== conn && ci.playerId && this.player(ci.playerId)?.groupId === p.groupId) c.send(out);
+        return;
+      }
       case "params":
       case "attempt":
       case "reset": {
@@ -386,7 +394,7 @@ export class Room {
       phase: d.phase,
       serverNow: now,
       startedAt: d.startedAt,
-      players: d.players.map((p) => ({ id: p.id, name: p.name, groupId: p.groupId, online: this.online(p.id), at: p.at })),
+      players: d.players.map((p) => ({ id: p.id, name: p.name, groupId: p.groupId, online: this.online(p.id), at: p.at, pos: p.pos ?? null })),
       groups,
     };
   }

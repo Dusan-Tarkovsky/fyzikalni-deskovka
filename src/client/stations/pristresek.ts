@@ -1,7 +1,7 @@
 // Stanoviště 3 – Stavba přístřešku (podpůrná varianta): scene, controls, graph and notes
 // (rules: shared/stations/pristresek.ts). Layout of the legacy scene: mat with supplies at the origin, four posts at
 // x = ±d/2, z = ±1, the roof sheet's low edge at x = −c/2, y = 1 and its high edge at x = +c/2, y = 1 + h.
-import { Group, Scene, Vector3 } from "three";
+import { Group, Vector3 } from "three";
 import { clamp, f2 } from "../../shared/format";
 import {
   PRISTRESEK,
@@ -14,7 +14,7 @@ import {
   type PristresekParams,
   type PristresekVariant,
 } from "../../shared/stations/pristresek";
-import { Arrow, PAL, alignBetween, at, ball, beach, box, environment, label, mat, ownMat, pebbles, rng, rod } from "../render/kit";
+import { Arrow, PAL, alignBetween, at, ball, box, label, mat, ownMat, pebbles, rng, rod } from "../render/kit";
 import { choice, slider } from "../ui/controls";
 import { h } from "../ui/dom";
 import { GC } from "../ui/graph";
@@ -89,19 +89,9 @@ Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při h = 1 m: F = 10 · 1 
     const v = ctx.variant;
     let p: PristresekParams = pristresek.defaultParams(v);
     let sx = 0; // shear of the frame at the top [m]
-    const scene = new Scene();
-    environment(scene, { shadowRadius: 7, center: new Vector3(0, 0, 0) });
-    const sea = beach(scene, {
-      seed: 31,
-      seaZ: -6,
-      palms: [
-        [-4.2, -2.5, 3.6],
-        [4.0, -2.8, 3.2],
-        [-3.0, -4.0, 4.0],
-        [5.2, -1.2, 3.8],
-      ],
-    });
-    scene.add(pebbles(5, 50, -6, 6, -4, 3, (x, z) => Math.abs(x) < 2.2 && Math.abs(z) < 1.4));
+    const scene = ctx.root;
+    // Pebbles only on the flat sand of the site (r < 6) and off the shelter's footprint.
+    scene.add(pebbles(5, 40, -5.5, 5.5, -4, 3, (x, z) => (Math.abs(x) < 2.2 && Math.abs(z) < 1.4) || x * x + z * z > 5.5 * 5.5));
 
     // ----- protected space: mat, supply crate (own material: it darkens when wet), radio -----
     scene.add(at(box(v.d, 0.02, 1.8, 0xbfa659), 0, 0.01, 0));
@@ -336,7 +326,6 @@ Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při h = 1 m: F = 10 · 1 
     idle();
 
     return {
-      scene,
       camera: { position: [-2.2, 3.5, 6.8], target: [-0.4, 1.1, 0], fov: 45, minDistance: 3.5, maxDistance: 12 },
       controls,
       info: () =>
@@ -411,9 +400,8 @@ Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při h = 1 m: F = 10 · 1 
       reset() {
         idle();
       },
-      update(dt, time) {
+      update(dt) {
         tl.update(dt);
-        sea.update(time);
       },
       graph(gp) {
         const Fp = PRISTRESEK.G_VODA * v.minPomer;

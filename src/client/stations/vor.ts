@@ -1,10 +1,10 @@
 // Stanoviště 5 – Vor (Archimédův zákon): scene, controls and notes (rules: shared/stations/vor.ts).
-// The beach is at x < shoreX(z), the lagoon (surface y = 0) beyond it: a sandy bank falls to the seabed (y = −1.5) over
-// BANK_W. Around the raft's path (|z| < 1.4) the shoreline is straight at SHORE. The raft is built at O0 from
+// The station stands on the island's coast (world.ts SITE_SHAPES.vor): beach at y = 0 for x < −0.6, a bank down to the
+// lagoon floor on the +x side, the world sea at y ≈ 0. The raft is built at O0 from
 // the material pile in front of it and launched +x into the lagoon. Everything of the raft (floats, deck, cargo) lives
 // in one group at the raft origin O (floats' bottom), with a tilt pivot 0.3 m above it for capsizing.
-import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, Quaternion, Scene, Vector3 } from "three";
-import { f2, f3, smoothstep } from "../../shared/format";
+import { Group, Quaternion, Vector3 } from "three";
+import { f2, f3 } from "../../shared/format";
 import {
   vor,
   vorDraft,
@@ -17,17 +17,19 @@ import {
   type VorPiece,
   type VorVariant,
 } from "../../shared/stations/vor";
-import { Arrow, PAL, at, ball, barrel, box, crate, cyl, disposeTree, environment, label, mat, palm, pebbles, person, rock, water } from "../render/kit";
+import { Arrow, PAL, at, ball, barrel, box, crate, cyl, disposeTree, label, pebbles, person, rock } from "../render/kit";
+import { BEACH_BERM, SITE_SHAPES } from "../render/world";
 import { button } from "../ui/controls";
 import { h } from "../ui/dom";
 import { Timeline } from "./anim";
 import type { StationClient } from "./types";
 
-const SHORE = -0.6; // shoreline along the raft's path
-const SEABED = -1.5;
-const BANK_W = 1.0; // horizontal run of the bank from the shoreline down to the seabed
+const SHORE = -0.6; // shoreline (world terrain)
 const FLOAT_R = 0.25; // half-width of the widest float (barrel)
-const O0 = new Vector3(-2.3, 0, 0); // build site
+/** World terrain height under the site (it depends on local x only); the sea surface is at local y ≈ 0. */
+const groundY = (x: number) => SITE_SHAPES.vor.local!(x, 0);
+const BEACH_Y = BEACH_BERM; // dry beach under the build site and the pile
+const O0 = new Vector3(-2.3, BEACH_Y, 0); // build site
 const PIVOT = 0.3; // capsizing pivot above the raft origin
 const Y_PALUBA = 0.58;
 const LAUNCH_X = 3.6; // raft travel during the launch
@@ -44,85 +46,9 @@ const C = {
   kmenEnd: 0xd9b373,
   plank: 0xb88c52,
   rail: 0x8c6638,
-  sand: 0xf2dea0,
-  wetSand: 0xdcc38c,
-  shallow: 0xcdb27a,
-  deep: 0x8a8063,
-  water: 0x2a86c8,
   fg: 0xd42a2a,
   fvz: 0x1aa61a,
 } as const;
-
-/** Pseudo-random 0..1 from a position (deterministic terrain jitter). */
-function noise(x: number, z: number): number {
-  const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
-  return s - Math.floor(s);
-}
-
-/** Shoreline x at depth z: straight at SHORE around the raft's path, bulging gently into the lagoon elsewhere. */
-function shoreX(z: number): number {
-  const wiggle = 0.25 + 0.22 * Math.sin(0.62 * z + 0.5) + 0.12 * Math.sin(1.7 * z);
-  return SHORE + smoothstep((Math.abs(z) - 1.4) / 2.5) * Math.max(0, wiggle);
-}
-
-/** Ground height without jitter: flat beach at 0, then the bank curving down to the seabed. */
-function groundY(x: number, z: number): number {
-  const d = x - shoreX(z);
-  if (d <= 0) return 0;
-  const t = Math.min(1, d / BANK_W);
-  return SEABED * (1 - (1 - t) * (1 - t));
-}
-
-/** Grid coordinates from a..b with the given step (b included). */
-function steps(a: number, b: number, step: number): number[] {
-  const n = Math.round((b - a) / step);
-  return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
-}
-
-/** Beach + bank + seabed as one faceted, vertex-coloured mesh; dense only around the shoreline. */
-function terrain(): Mesh {
-  const xs = [...steps(-40, -3, 1.5), ...steps(-2.8, 2.4, 0.2), ...steps(4, 60, 1.6)];
-  const zs = [...steps(-110, -16, 2.5), ...steps(-15, 12, 0.5), ...steps(14, 30, 2)];
-  const y = (x: number, z: number) => {
-    const d = x - shoreX(z);
-    // Beach jitter stays above 0 so the water (whose crests reach −0.01) never shows through the sand.
-    if (d <= 0) return 0.018 * noise(x, z);
-    return groundY(x, z) + 0.06 * (noise(x, z) - 0.5) * Math.min(1, d / BANK_W);
-  };
-  const pos: number[] = [];
-  const col: number[] = [];
-  const c = new Color();
-  const sand = new Color(C.sand);
-  const wet = new Color(C.wetSand);
-  const shallow = new Color(C.shallow);
-  const deep = new Color(C.deep);
-  const tri = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) => {
-    const ay = y(ax, az);
-    const by = y(bx, bz);
-    const cy = y(cx, cz);
-    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-    const my = (ay + by + cy) / 3;
-    const mx = (ax + bx + cx) / 3;
-    const mz = (az + bz + cz) / 3;
-    if (my > -0.03) c.copy(mx - shoreX(mz) > -0.35 ? wet : sand);
-    else c.copy(shallow).lerp(deep, Math.min(1, -my / -SEABED));
-    c.multiplyScalar(1 + (noise(mx + 3.1, mz) - 0.5) * 0.08);
-    for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b);
-  };
-  for (let i = 0; i + 1 < xs.length; i++)
-    for (let j = 0; j + 1 < zs.length; j++) {
-      const [x0, x1, z0, z1] = [xs[i], xs[i + 1], zs[j], zs[j + 1]];
-      tri(x0, z0, x0, z1, x1, z0);
-      tri(x1, z0, x0, z1, x1, z1);
-    }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  const m = new Mesh(g, mat(0xffffff, { vertexColors: true }));
-  m.receiveShadow = true;
-  return m;
-}
 
 /** Pile position of piece i relative to the build site. */
 const pileLocal = (i: number) => new Vector3(PILE_X0 + 0.62 * (i % 6) - O0.x, 0, 1.8 + 0.6 * Math.floor(i / 6));
@@ -194,52 +120,24 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
     let p: VorParams = vor.defaultParams(v);
     /** Becomes true with the first reset/showEnd (the initial sync): later built false → true flips animate. */
     let synced = false;
-    const scene = new Scene();
-    environment(scene, { shadowRadius: 8, center: new Vector3(-1, 0, 0.5) });
+    const root = ctx.root;
 
-    // ----- beach, bank, lagoon (running far into the fog so no edge shows) -----
-    scene.add(terrain());
-    // The surface sits 4 cm low so its crests (±3 cm) stay under the beach; it starts under the sand.
-    const seaW = 62;
-    const sea = water(seaW, 140, { color: C.water, opacity: 0.4, amp: 0.012, cell: 1.6 });
-    sea.mesh.position.set(SHORE - 1 + seaW / 2, -0.04, -40);
-    scene.add(sea.mesh);
-    // Rocks along the shoreline (clear of the launch path |z| < 1.4) and a few on the seabed.
+    // Rocks along the shoreline (clear of the launch path |z| < 1.4) and pebbles on the beach.
     for (const [z, dx, s, seed] of [
       [-1.9, 0.05, 0.28, 31],
       [-2.5, -0.15, 0.18, 32],
       [-4.1, 0.1, 0.34, 33],
       [-6.2, -0.05, 0.25, 34],
-      [-8.5, 0.15, 0.4, 35],
       [4.4, 0.15, 0.2, 37],
     ]) {
-      const x = shoreX(z) + dx;
+      const x = SHORE + dx;
       const r = rock(s * 1.3, s, s, seed, seed % 2 ? PAL.rock : PAL.rockDark, 1);
-      r.position.set(x, r.position.y + groundY(x, z) - s * 0.35, z);
-      scene.add(r);
-    }
-    for (const [x, z, s, seed] of [
-      [2.2, -2.6, 0.3, 41],
-      [3.4, 2.2, 0.22, 42],
-      [4.6, -1.2, 0.26, 43],
-    ]) {
-      const r = rock(s * 1.4, s * 0.7, s, seed, PAL.rockDark);
-      r.position.set(x, r.position.y + SEABED, z);
-      scene.add(r);
+      r.position.set(x, r.position.y + groundY(x) - s * 0.35, z);
+      root.add(r);
     }
     const nearPile = (x: number, z: number) => x > PILE_X0 - 0.5 && x < -0.4 && z > 1.3 && z < 3.8;
     const nearRaft = (x: number, z: number) => Math.abs(x - O0.x) < 1.5 && Math.abs(z) < 1.1;
-    scene.add(pebbles(4, 30, -9, -1, -6, 6, (x, z) => nearPile(x, z) || nearRaft(x, z)));
-    for (const [x, z, hgt] of [
-      [-5.0, -3.0, 3.5],
-      [-4.0, -4.5, 4.0],
-      [-6.5, -2.0, 3.2],
-    ]) {
-      const pl = palm(hgt, Math.round(x * 13 + z * 7), 0.3);
-      pl.position.set(x, 0, z);
-      pl.rotation.y = 0.4 + x * 0.7;
-      scene.add(pl);
-    }
+    root.add(at(pebbles(4, 24, -8, -1, -5, 5, (x, z) => nearPile(x, z) || nearRaft(x, z)), 0, BEACH_Y, 0));
 
     // Small decorative heap in front (legacy), plus the labels.
     for (const [y, z, col] of [
@@ -249,13 +147,13 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
     ]) {
       const log = cyl(0.08, 0.7, col, 7);
       log.rotation.z = Math.PI / 2;
-      log.position.set(-1.95, y, z);
-      scene.add(log);
+      log.position.set(-1.95, BEACH_Y + y, z);
+      root.add(log);
     }
-    scene.add(at(barrel(0.15, 0.35, C.sud, true), -1.65, 0.175, 3.4));
-    scene.add(at(box(0.18, 0.24, 0.22, C.kanystr), -2.05, 0.12, 3.45));
-    scene.add(at(label("hromada materiálu", { size: 0.24, color: "#664d1a" }), -3.5, 0.1, 3.1));
-    scene.add(at(label("místo stavby voru", { size: 0.24, color: "#664d1a" }), O0.x, 1.5, -0.9));
+    root.add(at(barrel(0.15, 0.35, C.sud, true), -1.65, BEACH_Y + 0.175, 3.4));
+    root.add(at(box(0.18, 0.24, 0.22, C.kanystr), -2.05, BEACH_Y + 0.12, 3.45));
+    root.add(at(label("hromada materiálu", { size: 0.24, color: "#664d1a" }), -3.5, BEACH_Y + 0.1, 3.1));
+    root.add(at(label("místo stavby voru", { size: 0.24, color: "#664d1a" }), O0.x, BEACH_Y + 1.5, -0.9));
 
     // ----- raft -----
     const raft = new Group();
@@ -265,7 +163,7 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
     body.position.y = -PIVOT;
     tilt.add(body);
     raft.add(tilt);
-    scene.add(raft);
+    root.add(raft);
 
     const deck = new Group();
     for (let k = 0; k < 6; k++) deck.add(at(box(0.36, 0.06, 1.6, C.plank), -1.0 + 0.4 * k, Y_PALUBA - 0.04, 0));
@@ -303,7 +201,7 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
     const arrowVz = new Arrow(C.fvz, 0.035);
     const lblG = label("F_{g}", { size: 0.22, color: "#c00000" });
     const lblVz = label("F_{vz}", { size: 0.22, color: "#007a00" });
-    scene.add(arrowG, arrowVz, lblG, lblVz);
+    root.add(arrowG, arrowVz, lblG, lblVz);
     function arrows(o: VorOutcome | null): void {
       for (const a of [arrowG, arrowVz, lblG, lblVz]) a.visible = o !== null;
       if (!o) return;
@@ -369,7 +267,7 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
     function launchAt(o: VorOutcome, u: number): void {
       const x = O0.x + LAUNCH_X * u;
       // Legacy descent, but never below the bank under the leftmost float (it slides off the edge instead).
-      const y = o.result === "potop" ? 0 : Math.max(vorDraft(o) * Math.max(0, (u - 0.4) / 0.6), groundY(x + leftFloat, 0));
+      const y = Math.max(o.result === "potop" ? 0 : vorDraft(o) * Math.max(0, (u - 0.4) / 0.6), groundY(x + leftFloat));
       raft.position.set(x, y, 0);
       arrows(o);
     }
@@ -382,7 +280,8 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
           arrows(t >= VOR.T_VYPLUJE ? null : o);
           return;
         case "potop":
-          raft.position.set(launchX, -0.6 * t, 0);
+          // Legacy sinks to −1.3 m; a wide raft settles on the bank under its leftmost float instead.
+          raft.position.set(launchX, Math.max(-0.6 * t, groundY(launchX + leftFloat) + 0.03), 0);
           arrows(o);
           return;
         case "prevrat":
@@ -444,7 +343,6 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
     idlePose();
 
     return {
-      scene,
       camera: { position: [1.7, 4.6, 9.5], target: [-0.6, 0.0, 0.5], fov: 45, minDistance: 4, maxDistance: 18 },
       controls,
       info: () =>
@@ -505,10 +403,9 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
         buildTl.cancel();
         idlePose();
       },
-      update(dt, time) {
+      update(dt) {
         tl.update(dt);
         buildTl.update(dt);
-        sea.update(time);
       },
       dispose() {},
     };
