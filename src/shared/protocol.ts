@@ -1,0 +1,111 @@
+// WebSocket + HTTP contract. JSON, one object per frame, discriminated by `type`.
+import type { Notice, RoomSettings, RoomView, StationStateView } from "./room";
+import type { StationId } from "./stations/types";
+
+export const WS_PATH = "/ws";
+export const MAX_MESSAGE_BYTES = 16 * 1024;
+
+export type HelloMessage =
+  | { type: "hello"; role: "teacher"; code: string; hostToken?: string }
+  | { type: "hello"; role: "student"; code: string; token: string; name: string };
+
+export type TeacherMessage =
+  | { type: "settings"; settings: Partial<RoomSettings> }
+  | { type: "start" }
+  | { type: "pause" }
+  | { type: "resume" }
+  | { type: "end" }
+  | { type: "reopen" }
+  | { type: "assign"; playerId: string; groupId: number | null }
+  | { type: "kick"; playerId: string }
+  | { type: "variant"; groupId: number; variant: number }
+  | { type: "addTime"; groupId: number; stationId: StationId; sec: number }
+  | { type: "watch"; groupId: number | null };
+
+export type StudentMessage =
+  | { type: "join"; groupId: number }
+  | { type: "leave" }
+  | { type: "at"; stationId: StationId | null }
+  | { type: "params"; stationId: StationId; params: unknown }
+  | { type: "attempt"; stationId: StationId }
+  | { type: "reset"; stationId: StationId };
+
+export type ClientMessage = HelloMessage | TeacherMessage | StudentMessage | { type: "ping" };
+
+export type ErrorCode =
+  | "bad_message"
+  | "no_room"
+  | "not_allowed"
+  | "room_full"
+  | "group_full"
+  | "name_taken"
+  | "kicked"
+  | "rate_limited";
+
+export type ServerMessage =
+  | { type: "welcome"; role: "teacher" | "student"; playerId: string | null; room: RoomView }
+  | { type: "room"; room: RoomView }
+  /** Full station states of one group (own group for students, the watched group for the teacher). */
+  | { type: "group"; groupId: number; serverNow: number; stations: Partial<Record<StationId, StationStateView>> }
+  /** One station changed; `cause` tells clients whether to animate (`attempt`) or just sync. */
+  | {
+      type: "station";
+      groupId: number;
+      stationId: StationId;
+      serverNow: number;
+      state: StationStateView;
+      cause: "params" | "attempt" | "reset" | "sync";
+      /** Player whose action caused it. */
+      by: string | null;
+    }
+  | { type: "notice"; stationId: StationId | null; notice: Notice }
+  | { type: "error"; code: ErrorCode; message: string }
+  | { type: "pong"; serverNow: number };
+
+// ----- HTTP -----
+
+export interface LecturerInfo {
+  id: number;
+  email: string;
+  name: string;
+}
+
+export interface RoomListItem {
+  code: string;
+  title: string;
+  phase: string;
+  createdAt: number;
+  updatedAt: number;
+  players: number;
+  groups: number;
+  escaped: number;
+}
+
+export const API = {
+  me: "/api/auth/me",
+  login: "/api/auth/login",
+  register: "/api/auth/register",
+  logout: "/api/auth/logout",
+  rooms: "/api/rooms",
+  config: "/api/config",
+} as const;
+
+export interface CreateRoomResponse {
+  code: string;
+  hostToken: string;
+}
+
+export interface ConfigResponse {
+  version: string;
+  /** Lecturer registration needs a code from the administrator. */
+  signupCodeRequired: boolean;
+}
+
+/** WebSocket close codes. */
+export const CLOSE = {
+  replaced: 4000,
+  denied: 4001,
+  kicked: 4003,
+  noRoom: 4004,
+  helloTimeout: 4002,
+} as const;
