@@ -25,27 +25,27 @@ TEORIE = (
     "<h3 style='margin:0 0 6px 0; color:#c0392b'>Zápis do sešitu: Nakloněná rovina</h3>" +
     "<b>1. Co je nakloněná rovina</b><br>" +
     "Nakloněná rovina je rovná plocha skloněná vůči vodorovné rovině – rampa, cesta do kopce, schody, klín, šroub.<br>" +
-    "l … délka nakloněné roviny &nbsp; h … výška, do které těleso dostaneme<br><br>" +
+    "<i>l</i> … délka nakloněné roviny &nbsp; <i>h</i> … výška, do které těleso dostaneme<br><br>" +
     "<b>2. Síla potřebná k tlačení tělesa nahoru</b><br>" +
-    "Zvednout těleso svisle nahoru vyžaduje sílu rovnou celé tíze F<sub>g</sub> = m · g. Po nakloněné rovině stačí síla menší:<br>" +
-    "<span style='font-size:1.2em'><b>F = F<sub>g</sub> · h : l</b></span><br>" +
+    "Zvednout těleso svisle nahoru vyžaduje sílu stejně velkou jako tíhová síla <i>F</i><sub>g</sub> = <i>m</i> · <i>g</i>. Po nakloněné rovině stačí síla menší:<br>" +
+    "<span style='font-size:1.2em'><b><i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i></b></span><br>" +
     "→ Čím <b>delší</b> rampa do stejné výšky, tím <b>menší</b> síla stačí.<br>" +
-    "→ Síla a délka rampy jsou <b>nepřímo úměrné</b>: když l zvětšíme 2×, potřebná síla se 2× zmenší.<br><br>" +
+    "→ Síla a délka rampy jsou <b>nepřímo úměrné</b>: když <i>l</i> zvětšíme 2×, potřebná síla se 2× zmenší.<br><br>" +
     "<b>3. Zlaté pravidlo mechaniky</b><br>" +
-    "Co ušetříme na síle, musíme přidat na dráze: <b>F · l = F<sub>g</sub> · h</b>.<br>" +
+    "Co ušetříme na síle, musíme přidat na dráze: <b><i>F</i> · <i>l</i> = <i>F</i><sub>g</sub> · <i>h</i></b>.<br>" +
     "Po dlouhé rampě tlačíme menší silou, ale musíme ujít delší cestu.<br><br>" +
     "<b>4. Kde se nakloněná rovina používá</b><br>" +
     "Nájezdové rampy pro vozíky a auta, serpentiny na horských silnicích, schody, klín, sekera, šroub – závit šroubu je nakloněná rovina navinutá kolem válce.<br><br>" +
     "<b>5. Řešený příklad</b><br>" +
-    "Barel 100 kg → F<sub>g</sub> = m · g = 100 · 10 = 1000 N. Musíme ho dostat do výšky h = 1 m. Tým zvládne tlačit silou 250 N.<br>" +
-    "Potřebujeme: F<sub>g</sub> · h : l ≤ 250 → l ≥ 1000 · 1 : 250 = <b>4 m</b>.<br>" +
-    "Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to tým zvládne." +
+    "Barel 100 kg → <i>F</i><sub>g</sub> = <i>m</i> · <i>g</i> = 100 · 10 = 1000 N. Musíme ho dostat do výšky <i>h</i> = 1 m. Tým zvládne tlačit silou 250 N.<br>" +
+    "Potřebujeme: <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i> ≤ 250 → <i>l</i> ≥ 1000 · 1 : 250 = <b>4 m</b>.<br>" +
+    "Na rampě dlouhé 5 m je potřeba síla <i>F</i> = 1000 · 1 : 5 = <b>200 N</b> – to tým zvládne." +
     "</div>")
 
 GRAF_TEXT = (
     "<div style='display:block; box-sizing:border-box; width:760px; white-space:normal; background:#eef6ff; border-left:5px solid #1f5fbf; padding:10px 16px; line-height:1.5'>" +
     "<b>Jak číst graf</b><br>" +
-    "• <span style='color:#1f3fff'><b>Modrá křivka</b></span> – jakou silou musíte barel tlačit při dané délce rampy l.<br>" +
+    "• <span style='color:#1f3fff'><b>Modrá křivka</b></span> – jakou silou musíte barel tlačit při dané délce rampy <i>l</i>.<br>" +
     "• <span style='color:#008800'><b>Zelená čára</b></span> – největší síla vašeho týmu. Nad ní barel neutlačíte.<br>" +
     "• <span style='color:#8e44ad'><b>Fialová čára</b></span> – nejdelší rampa, která se vejde na pláž. Vpravo od ní by konec rampy byl v moři.<br>" +
     "• <span style='color:#e07000'><b>Oranžový bod</b></span> – vaše rampa.<br><br>" +
@@ -198,7 +198,7 @@ def posun_barel(s, sila_vidim):
     u = vec(c, cfg['h'], 0) / L
     if s > L:
         u = vec(1, 0, 0)
-    fl = potrebna_sila() * SK
+    fl = 0.55  # stálá délka: šipka ukazuje jen směr tlačení, potřebnou sílu neprozradí
     zac = stred - u * (R + 0.05 + fl)
     sip_f.pos = zac + vec(0, 0, 0.6)
     sip_f.axis = u * fl
@@ -209,12 +209,12 @@ def posun_barel(s, sila_vidim):
 # ===== TEXTY =====
 def update_info():
     s = "<b>" + cfg['nazev'] + " – zadání</b><br>"
-    s += "Hmotnost barelu s pitnou vodou: <b>" + str(cfg['m']) + " kg</b>, g = 10 N/kg<br>"
-    s += "Výška skály, kam barel musí: <b>h = " + f2(cfg['h']) + " m</b><br>"
+    s += "Hmotnost barelu s pitnou vodou: <b>" + str(cfg['m']) + " kg</b>, <i>g</i> = 10 N/kg<br>"
+    s += "Výška skály, kam barel musí: <b><i>h</i> = " + f2(cfg['h']) + " m</b><br>"
     s += "Největší síla, kterou tým barel utlačí: <b>" + str(cfg['fmax']) + " N</b><br>"
     s += "Místo na pláži mezi skálou a mořem: rampa smí být dlouhá nejvýše <b>" + f2(cfg['lmax']) + " m</b> – delší by skončila v příboji."
     wt_info.text = s
-    wt_l.text = " délka rampy l = " + f2(L) + " m &nbsp; → potřebná síla F = <b>" + f0(potrebna_sila()) + " N</b>"
+    wt_l.text = " délka rampy <i>l</i> = <b>" + f2(L) + " m</b>"
     GRAF[0] = True
 
 def stav(msg, barva):
@@ -223,7 +223,7 @@ def stav(msg, barva):
 def zapis_pokus(vysl):
     global pokusy, log_text
     pokusy += 1
-    log_text = "Pokus " + str(pokusy) + ": rampa l = " + f2(L) + " m, síla " + f0(potrebna_sila()) + " N – " + vysl + "<br>" + log_text
+    log_text = "Pokus " + str(pokusy) + ": rampa <i>l</i> = " + f2(L) + " m, síla " + f0(potrebna_sila()) + " N – " + vysl + "<br>" + log_text
     wt_log.text = log_text
 
 def cas_zbyva():
@@ -256,10 +256,10 @@ def vykresli_graf(b):
     global gr, krivka, prah, hranice, bod, odemceno
     if gr is None:
         gr = graph(title="<b>Čím delší rampa, tím menší síla stačí</b>",
-                   xtitle="délka rampy l [m]",
-                   ytitle="potřebná síla F [N]",
+                   xtitle="délka rampy &nbsp; <i>l</i>/m",
+                   ytitle="potřebná síla &nbsp; <i>F</i>/N",
                    width=760, height=380, xmin=0, xmax=L_MAX_SL, ymin=0)
-        krivka = gcurve(color=color.blue, width=3, label="potřebná síla F = Fg · h : l")
+        krivka = gcurve(color=color.blue, width=3, label="potřebná síla <i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i>")
         prah = gcurve(color=vec(0, 0.6, 0), width=2, label="největší síla vašeho týmu")
         hranice = gcurve(color=vec(0.56, 0.27, 0.68), width=2, label="nejdelší rampa, která se vejde na pláž")
         bod = gdots(color=vec(1, 0.5, 0), radius=7, label="vaše rampa")

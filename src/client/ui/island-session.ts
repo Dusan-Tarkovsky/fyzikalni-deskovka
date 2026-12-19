@@ -1,6 +1,7 @@
 // A group's island: the world with every station of the route standing on its site, the walking player, the
 // "E – open station" prompt, and the open station's panel. Used by the networked student game and the offline
 // preview (same code, different StationBackend).
+import type { Level } from "../../shared/room";
 import type { StationId } from "../../shared/stations/types";
 import type { Stage } from "../render/stage";
 import { World, type Peer, type SiteState } from "../render/world";
@@ -12,7 +13,9 @@ import { h, setChildren } from "./dom";
 export interface IslandSessionOptions {
   stage: Stage;
   route: RouteStation[];
+  /** The player's own task set and its difficulty. */
   variantIndex: number;
+  level?: Level;
   backendFor(id: StationId): StationBackend;
   subtitle: string;
   player: { name: string; color: number };
@@ -57,6 +60,7 @@ export class IslandSession {
         world: this.world,
         client: STATION_CLIENTS[st.id],
         variantIndex: o.variantIndex,
+        level: o.level,
         backend: o.backendFor(st.id),
         subtitle: o.subtitle,
         onBack: () => this.closeStation(),

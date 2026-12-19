@@ -114,11 +114,11 @@ describe("vor.report / animMs", () => {
   it("formats the legacy texts", () => {
     const p = { pieces: sudy(4), built: true };
     const r = vor.report(V[0], p, vor.evaluate(V[0], p));
-    expect(r.status).toBe("ÚSPĚCH! Vor bezpečně plove, F<sub>g</sub> = 4200 N, F<sub>vz,max</sub> = 8200 N. VOR VYPLOUVÁ K ZÁCHRANĚ!");
+    expect(r.status).toBe("ÚSPĚCH! Vor bezpečně plove, <i>F</i><sub>g</sub> = 4200 N, <i>F</i><sub>vz,max</sub> = 8200 N. VOR VYPLOUVÁ K ZÁCHRANĚ!");
     expect(r.log).toBe("4 sudů, 0 kanystrů, 0 kmenů – ÚSPĚCH, vor vyplul");
     const q = { pieces: ["sud", "kanystr", "kmen"] as VorPiece[], built: true };
     expect(vor.report(V[0], q, vor.evaluate(V[0], q)).log).toBe(
-      "1 sudů, 1 kanystrů, 1 kmenů – potopil se, F<sub>g</sub> = 4480 N, F<sub>vz,max</sub> = 3793 N",
+      "1 sudů, 1 kanystrů, 1 kmenů – potopil se, <i>F</i><sub>g</sub> = 4480 N, <i>F</i><sub>vz,max</sub> = 3793 N",
     );
   });
   it("animates loading 0,8 s + launch 2 s + the outcome", () => {

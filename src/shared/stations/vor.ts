@@ -12,6 +12,8 @@ export interface VorVariant {
   rho: number;
   /** Kind of water (task text). */
   voda: string;
+  /** Harder task: only this much of each material lies on the beach (none: as much as fits). */
+  sklad?: Record<VorPiece, number>;
 }
 
 export type VorPiece = "sud" | "kanystr" | "kmen";
@@ -106,7 +108,7 @@ export function vorSums(pieces: readonly VorPiece[]): VorSums {
 export const vorDraft = (o: VorOutcome) => -VOR.H_PLOV * Math.min(o.f, 1);
 
 const N = (x: number) => String(Math.floor(x + 0.5));
-const cisla = (o: VorOutcome) => `F<sub>g</sub> = ${N(o.Fg)} N, F<sub>vz,max</sub> = ${N(o.Fmax)} N`;
+const cisla = (o: VorOutcome) => `<i>F</i><sub>g</sub> = ${N(o.Fg)} N, <i>F</i><sub>vz,max</sub> = ${N(o.Fmax)} N`;
 
 export const vor: StationDef<VorVariant, VorParams, VorOutcome> = {
   id: "vor",
@@ -119,8 +121,15 @@ export const vor: StationDef<VorVariant, VorParams, VorOutcome> = {
     { naklad: 450, rho: 1010, voda: "brakická voda u ústí potoka" },
     { naklad: 500, rho: 1025, voda: "mořská voda" },
   ],
+  // Harder: heavier cargo and only a little material on the beach – the floats have to be combined.
+  hard: [
+    { naklad: 380, rho: 1000, voda: "sladká voda v laguně", sklad: { sud: 2, kanystr: 6, kmen: 4 } },
+    { naklad: 420, rho: 1025, voda: "mořská voda", sklad: { sud: 2, kanystr: 8, kmen: 4 } },
+    { naklad: 460, rho: 1010, voda: "brakická voda u ústí potoka", sklad: { sud: 3, kanystr: 4, kmen: 4 } },
+    { naklad: 520, rho: 1025, voda: "mořská voda", sklad: { sud: 3, kanystr: 6, kmen: 2 } },
+  ],
   defaultParams: () => ({ pieces: [], built: false }),
-  parseParams(raw) {
+  parseParams(raw, v) {
     if (!isRecord(raw) || !Array.isArray(raw.pieces) || typeof raw.built !== "boolean") return null;
     if (raw.pieces.length > VOR.MAX_KUSU) return null;
     const pieces: VorPiece[] = [];
@@ -130,6 +139,8 @@ export const vor: StationDef<VorVariant, VorParams, VorOutcome> = {
     }
     // A raft cannot be built from nothing (the legacy refused "Sestavit vor" with an empty pile).
     if (raw.built && pieces.length === 0) return null;
+    // Only what lies on the beach.
+    if (v.sklad && VOR_PIECES.some((pc) => pieces.filter((x) => x === pc).length > v.sklad![pc])) return null;
     return { pieces, built: raw.built };
   },
   evaluate(v, p) {

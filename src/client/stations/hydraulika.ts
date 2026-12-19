@@ -1,13 +1,13 @@
 // Stanoviště 2 – Hydraulický zvedák: scene, controls, graph and notes (rules: shared/stations/hydraulika.ts).
-// The radio is wedged under a riveted fuselage sheet that rests on the big piston (S2) and a stone; the team pumps
-// the small piston (S1) on the left. Both cylinders are drawn with radius 2·√(S/π) (2× enlarged, as in the original).
+// The radio is wedged under a riveted fuselage sheet that rests on the big piston (S2) and a stone; the team pushes
+// the small piston (S1) on the left down in one long press. Both cylinders are drawn with radius 2·√(S/π)
+// (2× enlarged).
 import { Group, Mesh, Vector3 } from "three";
 import { f0, f1, f2, smoothstep } from "../../shared/format";
 import {
   hydraulika,
   HYDRAULIKA,
   hydraulikaF2,
-  hydraulikaPerStroke,
   hydraulikaPomer,
   hydraulikaPomerMax,
   type HydraulikaOutcome,
@@ -17,14 +17,15 @@ import {
 import { Arrow, PAL, at, box, cyl, label, mat, pebbles, rock, rod } from "../render/kit";
 import { slider } from "../ui/controls";
 import { h } from "../ui/dom";
+import { gText, nu, q, taskHtml } from "../ui/task";
 import { GC, sample } from "../ui/graph";
-import { Timeline, type Step } from "./anim";
+import { Timeline } from "./anim";
 import type { StationClient } from "./types";
 
-const X1 = -1.6; // small cylinder (pump)
-const Y1_TOP = 0.7; // small piston at rest
-const SHELL1_H = 0.72;
-const STROKE = 0.25; // visual small-piston travel per stroke
+const X1 = -1.6; // small cylinder
+const Y1_TOP = 0.95; // small piston at rest
+const SHELL1_H = 0.97;
+const TRAVEL = 0.75; // visual small-piston travel for the full press (piston bottom at Y1_TOP − TRAVEL)
 const X2 = 0.6; // big cylinder under the sheet
 const Y_TOP = 0.22; // underside of the sheet at rest
 const SHELL2_H = 0.21;
@@ -57,46 +58,47 @@ function setCyl(c: Mesh, x: number, y0: number, r: number, hgt: number): void {
 
 export const hydraulikaClient: StationClient<HydraulikaVariant, HydraulikaParams, HydraulikaOutcome> = {
   def: hydraulika,
-  actionLabel: "Pumpovat",
-  idleStatus: "Nastavte plochy obou pístů a stiskněte Pumpovat.",
-  runningStatus: (o) => (o.result === "sila" ? "Tým se opírá do pumpy ze všech sil…" : "Pumpujeme…"),
+  actionLabel: "Zmáčknout",
+  idleStatus: "Nastavte plochy obou pístů a stiskněte Zmáčknout – tým zatlačí malý píst jedním dlouhým stiskem.",
+  runningStatus: (o) => (o.result === "sila" ? "Tým se opírá do pístu ze všech sil…" : "Tlačíme…"),
   graphText: `<h4>Jak číst graf</h4>
 <ul>
-<li><b style="color:${GC.blue}">Modrá křivka</b> – jakou sílu musíte vyvinout na malý píst při daném poměru ploch S<sub>2</sub> : S<sub>1</sub>.</li>
+<li><b style="color:${GC.blue}">Modrá křivka</b> – jakou sílu musíte vyvinout na malý píst při daném poměru ploch <i>S</i><sub>2</sub> : <i>S</i><sub>1</sub>.</li>
 <li><b style="color:${GC.green}">Zelená čára</b> – největší síla vašeho týmu. Vlevo od průsečíku je síla příliš velká.</li>
-<li><b style="color:${GC.purple}">Fialová čára</b> – největší poměr, při kterém ještě stihnete plech zvednout o potřebný kus. Vpravo od ní je zdvih příliš malý.</li>
+<li><b style="color:${GC.purple}">Fialová čára</b> – největší poměr, při kterém plech ještě zvednete o potřebný kus, když malý píst zatlačíte až na doraz. Vpravo od ní je zdvih příliš malý.</li>
 <li><b style="color:${GC.orange}">Oranžový bod</b> – vaše nastavení.</li>
 </ul>
-<p>Potřebná síla a poměr ploch jsou <b>nepřímo úměrné</b>: když poměr S<sub>2</sub> : S<sub>1</sub> zvětšíme 2×, potřebná síla se 2× zmenší.
+<p>Potřebná síla a poměr ploch jsou <b>nepřímo úměrné</b>: když poměr <i>S</i><sub>2</sub> : <i>S</i><sub>1</sub> zvětšíme 2×, potřebná síla se 2× zmenší.
 Tým uspěje, když je bod <b>pod zelenou čarou</b> a zároveň <b>vlevo od fialové</b>.</p>`,
   theory: `<h3>Zápis do sešitu: Hydraulické zařízení</h3>
 <h4>1. Tlak</h4>
 <p>Tlak vyjadřuje, jak velká síla působí na jednotku plochy.<br>
-<span class="formula">p = F : S</span> &nbsp; [Pa = N/m<sup>2</sup>]<br>
+<span class="formula"><i>p</i> = <i>F</i> : <i>S</i></span>, &nbsp; jednotkou je pascal: 1&nbsp;Pa = 1&nbsp;N/m<sup>2</sup><br>
 Čím menší plocha, tím větší tlak při stejné síle (jehla, nůž).</p>
 <h4>2. Pascalův zákon</h4>
 <p><i>Tlak vyvolaný vnější silou na kapalinu v uzavřené nádobě je ve všech místech kapaliny stejný.</i><br>
 Kapalina je téměř nestlačitelná – tlak „přenese“ do všech míst.</p>
 <h4>3. Hydraulický lis (zvedák, brzdy)</h4>
-<p>Dva válce s písty propojené kapalinou: <b>malý píst</b> (plocha S<sub>1</sub>, síla F<sub>1</sub>) a <b>velký píst</b> (plocha S<sub>2</sub>, síla F<sub>2</sub>).<br>
+<p>Dva válce s písty propojené kapalinou: <b>malý píst</b> (plocha <i>S</i><sub>1</sub>, síla <i>F</i><sub>1</sub>) a <b>velký píst</b> (plocha <i>S</i><sub>2</sub>, síla <i>F</i><sub>2</sub>).<br>
 Tlak pod oběma písty je stejný:</p>
-<p class="formula">F<sub>1</sub> : S<sub>1</sub> = F<sub>2</sub> : S<sub>2</sub></p>
-<p>Potřebná síla na malém pístu: <span class="formula">F<sub>1</sub> = F<sub>2</sub> · S<sub>1</sub> : S<sub>2</sub></span><br>
+<p class="formula"><i>F</i><sub>1</sub> : <i>S</i><sub>1</sub> = <i>F</i><sub>2</sub> : <i>S</i><sub>2</sub></p>
+<p>Potřebná síla na malém pístu: <span class="formula"><i>F</i><sub>1</sub> = <i>F</i><sub>2</sub> · <i>S</i><sub>1</sub> : <i>S</i><sub>2</sub></span><br>
 → Kolikrát je velký píst větší než malý, <b>tolikrát menší</b> sílu potřebujeme.<br>
 Plochy stačí dosadit ve stejných jednotkách (např. obě v cm<sup>2</sup>) – záleží jen na jejich poměru.</p>
 <h4>4. Tíhová síla</h4>
-<p class="formula">F<sub>g</sub> = m · g &nbsp;&nbsp; g = 10 N/kg</p>
+<p class="formula"><i>F</i><sub>g</sub> = <i>m</i> · <i>g</i>, &nbsp;&nbsp; <i>g</i> = 10&nbsp;N/kg</p>
 <h4>5. Zlaté pravidlo mechaniky</h4>
 <p><i>Co ušetříme na síle, ztratíme na dráze.</i><br>
-Kapalina, kterou vytlačí malý píst, se přelije pod velký píst (objem V = S · h je stejný):<br>
-<span class="formula">S<sub>1</sub> · h<sub>1</sub> = S<sub>2</sub> · h<sub>2</sub></span> &nbsp; → &nbsp; <b>h<sub>2</sub> = h<sub>1</sub> · S<sub>1</sub> : S<sub>2</sub></b><br>
-Při n pumpnutích: h<sub>2</sub> = n · h<sub>1</sub> · S<sub>1</sub> : S<sub>2</sub><br>
+Kapalina, kterou vytlačí malý píst, se přelije pod velký píst (objem <i>V</i> = <i>S</i> · <i>h</i> je stejný):<br>
+<span class="formula"><i>S</i><sub>1</sub> · <i>h</i><sub>1</sub> = <i>S</i><sub>2</sub> · <i>h</i><sub>2</sub></span> &nbsp; → &nbsp; <b><i>h</i><sub>2</sub> = <i>h</i><sub>1</sub> · <i>S</i><sub>1</sub> : <i>S</i><sub>2</sub></b><br>
+Malý píst musíme zatlačit o velký kus, aby se velký píst zvedl jen o malý kousek.<br>
 Velký poměr ploch = malá síla, ale malý zdvih. Musíme najít <b>rozumný kompromis</b>.</p>
 <h4>6. Řešený příklad</h4>
-<p>Auto 900 kg, S<sub>1</sub> = 5 cm<sup>2</sup>, S<sub>2</sub> = 150 cm<sup>2</sup>, jedno pumpnutí h<sub>1</sub> = 0,2 m.<br>
-F<sub>2</sub> = 900 · 10 = 9 000 N<br>
-F<sub>1</sub> = 9 000 · 5 : 150 = <b>300 N</b><br>
-h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí → na 10 cm je potřeba 15 pumpnutí.</p>
+<p>Auto <i>m</i> = 900&nbsp;kg, <i>S</i><sub>1</sub> = 5&nbsp;cm<sup>2</sup>, <i>S</i><sub>2</sub> = 150&nbsp;cm<sup>2</sup>, malý píst zatlačíme o <i>h</i><sub>1</sub> = 1,5&nbsp;m.<br>
+<i>F</i><sub>2</sub> = 900&nbsp;kg · 10&nbsp;N/kg = 9&nbsp;000&nbsp;N<br>
+<i>F</i><sub>1</sub> = 9&nbsp;000&nbsp;N · 5&nbsp;cm<sup>2</sup> : 150&nbsp;cm<sup>2</sup> = <b>300&nbsp;N</b><br>
+<i>h</i><sub>2</sub> = 1,5&nbsp;m · 5&nbsp;cm<sup>2</sup> : 150&nbsp;cm<sup>2</sup> = 0,05&nbsp;m = <b>5&nbsp;cm</b> → auto se zvedne o 5&nbsp;cm.<br>
+<i>Skutečný zvedák má krátký malý válec a pumpuje se: každé pumpnutí dotlačí kousek kapaliny. Dlouhý stisk je totéž, jako kdybychom sečetli všechna pumpnutí.</i></p>
 <h4>7. Kde se hydraulika používá</h4>
 <p>Hydraulický zvedák v autoservisu, brzdy auta, bagr, lis, zvedací plošina, kadeřnické křeslo.</p>`,
 
@@ -161,6 +163,7 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
     const antenna = cyl(0.008, 0.3, 0x222222, 5);
     antenna.rotation.z = 1.35;
     radio.add(at(antenna, 0.3, 0.19, -0.08));
+    radio.userData.storyItem = true; // shown by the scene after solving instead (ui/station-scene.ts): hidden meanwhile
     scene.add(radio);
 
     // stone propping the far end of the sheet
@@ -198,16 +201,16 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
     scene.add(rod1, handle);
     const arrow = new Arrow(PAL.orange, 0.03);
     scene.add(arrow);
-    const arrowLabel = label("F_{1}", { size: 0.16, color: "#c05a00" });
+    const arrowLabel = label("*F*_{1}", { size: 0.16, color: "#c05a00" });
     scene.add(arrowLabel);
 
     // ----- pipe (translucent, the fluid core shows the connection) -----
     scene.add(rod(new Vector3(X1, PIPE_Y, 0), new Vector3(X2, PIPE_Y, 0), 0.035, mat(0x737373, { opacity: 0.45 }), 8));
     scene.add(rod(new Vector3(X1, PIPE_Y, 0), new Vector3(X2, PIPE_Y, 0), 0.02, 0x3373f2, 6));
 
-    const l1 = label("malý píst S_{1}", { size: 0.12 });
+    const l1 = label("malý píst *S*_{1}", { size: 0.12 });
     l1.position.set(X1, 0.1, 0.45);
-    const l2 = label("velký píst S_{2}", { size: 0.12 });
+    const l2 = label("velký píst *S*_{2}", { size: 0.12 });
     l2.position.set(X2, 0.1, 0.75);
     scene.add(l1, l2);
 
@@ -235,12 +238,12 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
 
     // ----- controls -----
     const slS1 = slider({
-      label: "Plocha malého pístu (pumpa)",
+      label: "Plocha malého pístu (tlačí tým)",
       min: HYDRAULIKA.S1_MIN,
       max: HYDRAULIKA.S1_MAX,
       step: HYDRAULIKA.S1_STEP,
       value: p.S1,
-      format: (s) => `S₁ = <b>${f0(s)} cm²</b>`,
+      format: (s) => `<i>S</i><sub>1</sub> = <b>${f0(s)}&nbsp;cm²</b>`,
       onInput: (S1) => ctx.setParams({ ...p, S1 }),
     });
     const slS2 = slider({
@@ -249,7 +252,7 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
       max: HYDRAULIKA.S2_MAX,
       step: HYDRAULIKA.S2_STEP,
       value: p.S2,
-      format: (s) => `S₂ = <b>${f0(s)} cm²</b>`,
+      format: (s) => `<i>S</i><sub>2</sub> = <b>${f0(s)}&nbsp;cm²</b>`,
       onInput: (S2) => ctx.setParams({ ...p, S2 }),
     });
     const controls = h("div", { class: "ctl-group" }, slS1.el, slS2.el);
@@ -260,7 +263,9 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
     geometry();
 
     function endState(o: HydraulikaOutcome): void {
-      dy1 = 0;
+      // The piston stays pushed in, showing how far the team got.
+      // Attempts saved before the press replaced pumping have no `stisk`.
+      dy1 = (o.stisk ?? 0) * TRAVEL;
       lift = o.result === "sila" ? 0 : o.lift;
       setRadio(o.result === "ok" ? RADIO_Z_END : 0);
       geometry();
@@ -270,10 +275,17 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
       camera: { position: [0.3, 1.3, 5.1], target: [0.3, 0.4, 0.3], fov: 45, minDistance: 2, maxDistance: 10 },
       controls,
       info: () =>
-        `Hmotnost plechu a trosek na vysílačce: <b>${f0(v.m)} kg</b>, g = ${f0(v.g)} N/kg<br>` +
-        `Největší síla, kterou tým zvládne na malém pístu: <b>${f0(v.maxSila)} N</b><br>` +
-        `Jedno pumpnutí posune malý píst o <b>${f2(v.h1)} m</b>, tým vydrží nejvýš <b>${f0(v.pumpnuti)} pumpnutí</b><br>` +
-        `Aby šla vysílačka vytáhnout, musí se plech zvednout aspoň o <b>${f0(v.potrebnyZdvih * 100)} cm</b>`,
+        taskHtml({
+          story: "Vysílačka je zaklíněná pod těžkým plechem z trupu. Pod plechem stojí velký píst hydraulického zvedáku, tým tlačí na malý píst.",
+          given: [
+            { label: "hmotnost plechu a trosek", value: v.hard ? q("m", f2(v.m / 1000), "t") : q("m", f0(v.m), "kg") },
+            { label: "tíhové zrychlení", value: q("g", gText(v.g), "N/kg") },
+            { label: "největší síla týmu na malém pístu", value: q("F", f0(v.maxSila), "N", "max") },
+            { label: "o kolik tým nejvýš zatlačí malý píst", value: v.hard ? q("h", f0(v.s1 * 100), "cm", "1") : q("h", f2(v.s1), "m", "1") },
+          ],
+          goal: `Zvedněte plech aspoň o <b>${nu(v.hard ? f1(v.potrebnyZdvih * 100) : f0(v.potrebnyZdvih * 100), "cm")}</b>, aby šla vysílačka vytáhnout.`,
+          hint: "Tým zatlačí malý píst jedním dlouhým stiskem – nejvýš až na doraz.",
+        }),
       setParams(np) {
         p = np;
         slS1.set(p.S1);
@@ -301,27 +313,31 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
             },
             { dur: 0, tick: () => endState(o) },
           ]);
-        const per = hydraulikaPerStroke(v, pp);
-        const steps: Step[] = [];
-        for (let k = 0; k < o.n; k++)
-          steps.push({
-            dur: HYDRAULIKA.STROKE_S,
-            tick: (s) => {
-              lift = (k + Math.min(1, 2 * s)) * per;
-              dy1 = s >= 1 ? 0 : STROKE * Math.sin(Math.PI * s);
-              geometry();
-              ctx.live(`Pumpujeme… ${k + 1}. pumpnutí, plech je nahoře o ${f1(lift * 100)} cm`, "work");
-            },
-          });
-        steps.push({ dur: 0, tick: () => ((lift = o.lift), (dy1 = 0), geometry()) });
-        if (o.result === "zdvih")
-          steps.push({
-            dur: HYDRAULIKA.WIGGLE_S,
-            tick: (s, t) => setRadio(s >= 1 ? 0 : 0.04 * Math.abs(Math.sin(12 * t))),
-          });
-        else steps.push({ dur: HYDRAULIKA.SLIDE_S, tick: (s) => setRadio(RADIO_Z_END * smoothstep(s)) });
-        steps.push({ dur: 0, tick: () => endState(o) });
-        return tl.run(steps);
+        // One long, steady press: the piston goes down at a constant speed, the sheet rises in proportion.
+        let lastLive = "";
+        const press = {
+          dur: o.stisk * HYDRAULIKA.PRESS_S,
+          tick: (s: number) => {
+            const k = o.stisk * s; // part of the full travel pushed so far
+            dy1 = k * TRAVEL;
+            lift = o.lift * s;
+            geometry();
+            const pct = Math.round(100 * k);
+            const bar =
+              `<span style="display:inline-block;width:90px;height:10px;border:1px solid currentColor;border-radius:3px;vertical-align:middle;overflow:hidden">` +
+              `<span style="display:block;height:100%;width:${pct}%;background:currentColor"></span></span>`;
+            const msg =
+              `Tlačíme… ${bar} ${pct}&nbsp;%<br>` +
+              `píst zatlačen o <b>${f2(k * v.s1)}&nbsp;m</b>, plech je nahoře o <b>${f1(lift * 100)}&nbsp;cm</b>`;
+            if (msg !== lastLive) ctx.live(msg, "work");
+            lastLive = msg;
+          },
+        };
+        const after =
+          o.result === "zdvih"
+            ? { dur: HYDRAULIKA.WIGGLE_S, tick: (s: number, t: number) => setRadio(s >= 1 ? 0 : 0.04 * Math.abs(Math.sin(12 * t))) }
+            : { dur: HYDRAULIKA.SLIDE_S, tick: (s: number) => setRadio(RADIO_Z_END * smoothstep(s)) };
+        return tl.run([press, after, { dur: 0, tick: () => endState(o) }]);
       },
       showEnd(o, pp) {
         tl.cancel();
@@ -345,15 +361,15 @@ h<sub>2</sub> = 0,2 · 5 : 150 ≈ 0,0067 m ≈ <b>0,7 cm</b> za jedno pumpnutí
         const r = hydraulikaPomer(gp);
         return {
           title: "<b>Čím větší je velký píst oproti malému, tím menší sílu potřebujete</b>",
-          xtitle: "poměr ploch S<sub>2</sub> : S<sub>1</sub> (kolikrát je velký píst větší)",
-          ytitle: "potřebná síla F<sub>1</sub> [kN] (1 kN = 1000 N)",
+          xtitle: "poměr ploch <i>S</i><sub>2</sub> : <i>S</i><sub>1</sub> (kolikrát je velký píst větší)",
+          ytitle: "potřebná síla &nbsp; <i>F</i><sub>1</sub>/kN &nbsp; (1&nbsp;kN = 1&nbsp;000&nbsp;N)",
           xmin: 0,
           xmax: HYDRAULIKA.R_MAX,
           ymin: 0,
           series: [
             { kind: "line", color: GC.blue, width: 3, label: "síla potřebná na malém pístu", points: sample((x) => Fz / x, HYDRAULIKA.R_MIN, HYDRAULIKA.R_MAX, 0.5) },
             { kind: "line", color: GC.green, label: "největší síla vašeho týmu", points: [[0, Fm], [HYDRAULIKA.R_MAX, Fm]] },
-            { kind: "line", color: GC.purple, label: "hranice zdvihu (víc už nevypumpujete)", points: [[rm, 0], [rm, Fz / HYDRAULIKA.R_MIN]] },
+            { kind: "line", color: GC.purple, label: "hranice zdvihu (dál už píst nezatlačíte)", points: [[rm, 0], [rm, Fz / HYDRAULIKA.R_MIN]] },
             { kind: "dots", color: GC.orange, radius: 7, label: "vaše nastavení", points: [[r, Fz / r]] },
           ],
         };

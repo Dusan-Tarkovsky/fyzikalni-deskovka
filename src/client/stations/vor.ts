@@ -4,7 +4,7 @@
 // the material pile in front of it and launched +x into the lagoon. Everything of the raft (floats, deck, cargo) lives
 // in one group at the raft origin O (floats' bottom), with a tilt pivot 0.3 m above it for capsizing.
 import { Group, Quaternion, Vector3 } from "three";
-import { f2, f3 } from "../../shared/format";
+import { f0, f2, f3 } from "../../shared/format";
 import {
   vor,
   vorDraft,
@@ -21,6 +21,7 @@ import { Arrow, PAL, at, ball, barrel, box, crate, cyl, disposeTree, label, pebb
 import { BEACH_BERM, SITE_SHAPES } from "../render/world";
 import { button } from "../ui/controls";
 import { h } from "../ui/dom";
+import { q as qty, taskHtml } from "../ui/task";
 import { Timeline } from "./anim";
 import type { StationClient } from "./types";
 
@@ -88,26 +89,26 @@ export const vorClient: StationClient<VorVariant, VorParams, VorOutcome> = {
   runningStatus: () => "Nakládáme posádku a zásoby…",
   theory: `<h3>Zápis do sešitu: Archimédův zákon</h3>
 <h4>1. Vztlaková síla</h4>
-<p>Na každé těleso ponořené do kapaliny působí kapalina silou svisle <b>vzhůru</b> – vztlakovou silou F<sub>vz</sub>.</p>
+<p>Na každé těleso ponořené do kapaliny působí kapalina silou svisle <b>vzhůru</b> – vztlakovou silou <i>F</i><sub>vz</sub>.</p>
 <h4>2. Archimédův zákon</h4>
 <p><i>Těleso ponořené do kapaliny je nadlehčováno vztlakovou silou, jejíž velikost se rovná velikosti tíhové síly kapaliny stejného objemu, jako je ponořená část tělesa.</i></p>
-<p class="formula"><b>F<sub>vz</sub> = V · ρ<sub>k</sub> · g</b></p>
-<p>V … objem ponořené části tělesa [m³], &nbsp; ρ<sub>k</sub> … hustota kapaliny [kg/m³], &nbsp; g = 10 N/kg</p>
+<p class="formula"><b><i>F</i><sub>vz</sub> = <i>V</i> · <i>ρ</i><sub>k</sub> · <i>g</i></b></p>
+<p><i>V</i> … objem ponořené části tělesa (v m³), &nbsp; <i>ρ</i><sub>k</sub> … hustota kapaliny (v kg/m³), &nbsp; <i>g</i> = 10&nbsp;N/kg</p>
 <h4>3. Potopí se, vznáší se, nebo plove?</h4>
 <ul>
-<li>F<sub>g</sub> &gt; F<sub>vz</sub> … těleso <b>klesá ke dnu</b>, ρ<sub>t</sub> &gt; ρ<sub>k</sub></li>
-<li>F<sub>g</sub> = F<sub>vz</sub> při úplném ponoření … těleso se <b>vznáší</b>, ρ<sub>t</sub> = ρ<sub>k</sub></li>
-<li>těleso <b>plove</b>, když se vynoří jen tolik, aby F<sub>vz</sub> = F<sub>g</sub>, ρ<sub>t</sub> &lt; ρ<sub>k</sub></li>
+<li><i>F</i><sub>g</sub> &gt; <i>F</i><sub>vz</sub> … těleso <b>klesá ke dnu</b>, <i>ρ</i><sub>t</sub> &gt; <i>ρ</i><sub>k</sub></li>
+<li><i>F</i><sub>g</sub> = <i>F</i><sub>vz</sub> při úplném ponoření … těleso se <b>vznáší</b>, <i>ρ</i><sub>t</sub> = <i>ρ</i><sub>k</sub></li>
+<li>těleso <b>plove</b>, když se vynoří jen tolik, aby <i>F</i><sub>vz</sub> = <i>F</i><sub>g</sub>, <i>ρ</i><sub>t</sub> &lt; <i>ρ</i><sub>k</sub></li>
 </ul>
 <h4>4. Vor</h4>
-<p>Plováky vytlačí nejvýše objem V a dají největší vztlakovou sílu F<sub>vz,max</sub> = V · ρ<sub>k</sub> · g.<br>
-Vor neklesne ke dnu, když <b>F<sub>vz,max</sub> ≥ F<sub>g</sub></b> = celková hmotnost · g.<br>
+<p>Plováky vytlačí nejvýše objem <i>V</i> a dají největší vztlakovou sílu <i>F</i><sub>vz,max</sub> = <i>V</i> · <i>ρ</i><sub>k</sub> · <i>g</i>.<br>
+Vor neklesne ke dnu, když <b><i>F</i><sub>vz,max</sub> ≥ <i>F</i><sub>g</sub></b> = <i>m</i><sub>celk</sub> · <i>g</i>.<br>
 Pro bezpečnou plavbu potřebujeme <b>rezervu</b> – plováky nesmí být ponořené celé, jinak vlny zaplaví palubu.</p>
 <h4>5. Příklad</h4>
-<p>4 sudy po 0,2 m³: V = 0,8 m³, mořská voda ρ = 1025 kg/m³<br>
-F<sub>vz,max</sub> = 0,8 · 1025 · 10 = <b>8200 N</b><br>
-hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g</sub> = 420 · 10 = <b>4200 N</b><br>
-8200 N je mnohem víc než 4200 N → vor bezpečně plove s rezervou.</p>
+<p>4 sudy po 0,2&nbsp;m³: <i>V</i> = 0,8&nbsp;m³, mořská voda <i>ρ</i><sub>k</sub> = 1&nbsp;025&nbsp;kg/m³<br>
+<i>F</i><sub>vz,max</sub> = 0,8&nbsp;m³ · 1&nbsp;025&nbsp;kg/m³ · 10&nbsp;N/kg = <b>8&nbsp;200&nbsp;N</b><br>
+hmotnost: plošina 60&nbsp;kg + sudy 60&nbsp;kg + náklad 300&nbsp;kg = 420&nbsp;kg, &nbsp; <i>F</i><sub>g</sub> = 420&nbsp;kg · 10&nbsp;N/kg = <b>4&nbsp;200&nbsp;N</b><br>
+8&nbsp;200&nbsp;N je mnohem víc než 4&nbsp;200&nbsp;N → vor bezpečně plove s rezervou.</p>
 <h4>6. Na čem ještě záleží</h4>
 <ul>
 <li>Těžký plovák, například kmen, sám mnoho vztlaku spotřebuje na udržení vlastní tíhy.</li>
@@ -199,8 +200,8 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
     // ----- forces -----
     const arrowG = new Arrow(C.fg, 0.035);
     const arrowVz = new Arrow(C.fvz, 0.035);
-    const lblG = label("F_{g}", { size: 0.22, color: "#c00000" });
-    const lblVz = label("F_{vz}", { size: 0.22, color: "#007a00" });
+    const lblG = label("*F*_{g}", { size: 0.22, color: "#c00000" });
+    const lblVz = label("*F*_{vz}", { size: 0.22, color: "#007a00" });
     root.add(arrowG, arrowVz, lblG, lblVz);
     function arrows(o: VorOutcome | null): void {
       for (const a of [arrowG, arrowVz, lblG, lblVz]) a.visible = o !== null;
@@ -298,13 +299,19 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
     const finalDur = (o: VorOutcome) =>
       ({ ok: VOR.T_VYPLUJE, potop: VOR.T_POTOP, prevrat: VOR.T_PREVRAT, hluboko: VOR.T_HLUBOKO, nesestaven: 0 })[o.result];
 
-    // ----- controls -----
-    const counter = h("div", { class: "ctl-note" });
+    // ----- controls: one table with the materials, their data, how many are on the pile and +/− buttons -----
+    const TYPY = ["sud", "kanystr", "kmen"] as const;
+    const countCells = new Map<VorPiece, HTMLElement>();
+    const sumV = h("td", { class: "num" });
+    const sumM = h("td", { class: "num" });
+    const sumN = h("td", { class: "num" });
     function showCounter(): void {
       const s = vorSums(p.pieces);
-      counter.innerHTML =
-        `Na hromadě / ve voru: sudů <b>${s.pocty.sud}</b>, kanystrů <b>${s.pocty.kanystr}</b>, kmenů <b>${s.pocty.kmen}</b>, ` +
-        `celkem <b>${p.pieces.length}/${VOR.MAX_KUSU}</b><br>objem: <b>${f3(s.V)} m³</b>, hmotnost plováků: <b>${s.m} kg</b>`;
+      for (const pc of TYPY) countCells.get(pc)!.textContent = String(s.pocty[pc]);
+      sumV.innerHTML = `<b>${f3(s.V)}</b>`;
+      sumM.innerHTML = `<b>${f0(s.m)}</b>`;
+      sumN.innerHTML = `<b>${p.pieces.length}</b>/${VOR.MAX_KUSU}`;
+      if (v.sklad) for (const pc of TYPY) countCells.get(pc)!.textContent = `${s.pocty[pc]}/${v.sklad[pc]}`;
     }
     const edit = (np: VorParams, msg: string) => {
       if (ctx.locked()) return;
@@ -313,30 +320,64 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
     };
     const add = (pc: VorPiece) => {
       if (ctx.locked()) return;
-      if (p.pieces.length >= VOR.MAX_KUSU) return ctx.live("Pod vor se vejde nejvýše 12 plováků!", "warn");
+      if (p.pieces.length >= VOR.MAX_KUSU) return ctx.live(`Pod vor se vejde nejvýše ${VOR.MAX_KUSU} plováků!`, "warn");
+      if (v.sklad && p.pieces.filter((x) => x === pc).length >= v.sklad[pc]) return ctx.live(`Na pláži už žádný další ${VOR_TYPY[pc].nazev} není!`, "warn");
       edit({ pieces: [...p.pieces, pc], built: false }, `Na hromadu přibyl: ${VOR_TYPY[pc].nazev}. Až budete mít vše, stiskněte Sestavit vor.`);
     };
-    const buttons = [
-      button("+ sud 200 l", () => add("sud")),
-      button("+ kanystr 50 l", () => add("kanystr")),
-      button("+ kmen", () => add("kmen")),
-      button("− odebrat poslední", () => {
-        if (p.pieces.length) edit({ pieces: p.pieces.slice(0, -1), built: false }, "Poslední kus materiálu odebrán.");
-      }),
-      button("Rozebrat vše", () => edit({ pieces: [], built: false }, "Vše rozebráno. Vyberte materiál tlačítky +.")),
-    ];
+    const remove = (pc: VorPiece) => {
+      const i = p.pieces.lastIndexOf(pc);
+      if (i < 0) return;
+      edit({ pieces: [...p.pieces.slice(0, i), ...p.pieces.slice(i + 1)], built: false }, `Odebráno: ${VOR_TYPY[pc].nazev}.`);
+    };
+    const pm = (text: string, title: string, fn: () => void) =>
+      h("button", { class: "pm", text, title, attrs: { type: "button" }, on: { click: fn } });
+    const table = h(
+      "table",
+      { class: "mat-table" },
+      h(
+        "thead",
+        null,
+        h(
+          "tr",
+          null,
+          h("th", { text: "plovák" }),
+          h("th", { class: "num", html: "<i>V</i>/m³" }),
+          h("th", { class: "num", html: "<i>m</i>/kg" }),
+          h("th", { class: "num", text: "kusů" }),
+          h("th"),
+        ),
+      ),
+      h(
+        "tbody",
+        null,
+        ...TYPY.map((pc) => {
+          const n = h("td", { class: "num" });
+          countCells.set(pc, n);
+          return h(
+            "tr",
+            null,
+            h("td", { text: VOR_TYPY[pc].nazev }),
+            h("td", { class: "num", text: f2(VOR_TYPY[pc].V) }),
+            h("td", { class: "num", text: f0(VOR_TYPY[pc].m) }),
+            n,
+            h("td", { class: "pm-cell" }, pm("−", "Odebrat jeden", () => remove(pc)), pm("+", "Přidat jeden", () => add(pc))),
+          );
+        }),
+      ),
+      h("tfoot", null, h("tr", null, h("td", { text: "celkem" }), sumV, sumM, sumN, h("td"))),
+    );
+    const clearBtn = button("Rozebrat vše", () => edit({ pieces: [], built: false }, "Vše rozebráno. Vyberte materiál tlačítky +."));
     const buildBtn = button("Sestavit vor", () => {
       if (ctx.locked()) return;
       if (p.built) return ctx.live("Vor už stojí. Můžete ho spustit na vodu.", "neutral");
-      if (!p.pieces.length) return ctx.live("Nejdřív si vyberte materiál – tlačítka + sud, + kanystr, + kmen.", "warn");
+      if (!p.pieces.length) return ctx.live("Nejdřív si vyberte materiál tlačítky +.", "warn");
       ctx.setParams({ ...p, built: true });
     });
     const controls = h(
       "div",
       { class: "ctl-group" },
-      h("div", { class: "ctl" }, h("span", { class: "ctl-label", text: "1. Vyberte materiál" }), h("div", { class: "segs" }, ...buttons.map((b) => b.el))),
-      counter,
-      h("div", { class: "ctl" }, h("span", { class: "ctl-label", text: "2. Postavte" }), h("div", { class: "segs" }, buildBtn.el)),
+      h("div", { class: "ctl" }, h("span", { class: "ctl-label", text: "1. Vyberte plováky" }), table),
+      h("div", { class: "ctl" }, h("span", { class: "ctl-label", text: "2. Postavte" }), h("div", { class: "segs" }, buildBtn.el, clearBtn.el)),
     );
 
     showCounter();
@@ -346,12 +387,21 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
       camera: { position: [1.7, 4.6, 9.5], target: [-0.6, 0.0, 0.5], fov: 45, minDistance: 4, maxDistance: 18 },
       controls,
       info: () =>
-        `Posádka a zásoby: <b>${v.naklad} kg</b>, &nbsp; plošina voru: <b>${VOR.M_PLOSINA} kg</b><br>` +
-        `Voda: ${v.voda}, hustota <b>ρ = ${v.rho} kg/m³</b>, &nbsp; g = ${VOR.G} N/kg<br>` +
-        `Materiál: ${(["sud", "kanystr", "kmen"] as const)
-          .map((pc) => `<b>${VOR_TYPY[pc].nazev}</b> – objem ${f2(VOR_TYPY[pc].V)} m³, hmotnost ${VOR_TYPY[pc].m} kg`)
-          .join("; &nbsp; ")}<br>` +
-        `Pod vor se vejde nejvýše <b>${VOR.MAX_KUSU}</b> plováků. Pro bezpečnou plavbu potřebuje vor <b>rezervu</b>: největší vztlaková síla musí být výrazně větší než tíhová síla.`,
+        taskHtml({
+          story: `Na obzoru je záchranná loď. Postavte vor z plošiny a plováků. Voda: ${v.voda}.`,
+          given: [
+            { label: "posádka a zásoby", value: qty("m", f0(v.naklad), "kg", "náklad") },
+            { label: "plošina voru", value: qty("m", f0(VOR.M_PLOSINA), "kg", "plošina") },
+            { label: "hustota vody", value: qty("ρ", f0(v.rho), "kg/m³", "k") },
+            { label: "tíhové zrychlení", value: qty("g", f0(VOR.G), "N/kg") },
+            ...(v.sklad
+              ? [{ label: "materiál na pláži", value: `${v.sklad.sud}× sud, ${v.sklad.kanystr}× kanystr, ${v.sklad.kmen}× kmen` }]
+              : []),
+          ],
+          goal:
+            `Vor musí unést posádku i zásoby <b>s rezervou</b>: největší vztlaková síla výrazně větší než tíhová síla. ` +
+            `Nejvýše ${VOR.MAX_KUSU} plováků, rozmístěných souměrně.`,
+        }),
       setParams(np) {
         const prev = p;
         p = np;
@@ -367,7 +417,8 @@ hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g<
         }
       },
       setLocked(locked) {
-        for (const b of [...buttons, buildBtn]) b.setDisabled(locked);
+        for (const b of [clearBtn, buildBtn]) b.setDisabled(locked);
+        for (const el of table.querySelectorAll("button")) el.disabled = locked;
       },
       play(o, pp) {
         synced = true;

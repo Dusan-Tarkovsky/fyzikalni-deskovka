@@ -81,8 +81,8 @@ describe("kladky.evaluate", () => {
     const { o, r } = run(3, 3, 2);
     expect(o.F).toBe(500);
     expect(o.result).toBe("ok");
-    expect(r.status).toBe("ÚSPĚCH! Síla 500 N stačí a přitáhli jste 15,0 m lana. Bedna je na římse! Můžete si vykreslit graf.");
-    expect(r.log).toBe("3 pevné + 2 volné kladky, n = 5 – síla 500 N, lano 15,0 m – ÚSPĚCH");
+    expect(r.status).toBe("ÚSPĚCH! Síla 500 N stačí a přitáhli jste 15,0 m lana. Bedna je venku z rokle a u vás! Můžete si vykreslit graf.");
+    expect(r.log).toBe("3 pevné + 2 volné kladky, <i>n</i> = 5 – síla 500 N, lano 15,0 m – ÚSPĚCH");
   });
 
   it("passes at exactly the rope length (Skupina 1, n = 5 → 15 m)", () => {
@@ -101,9 +101,9 @@ describe("kladky.evaluate", () => {
     expect(o).toMatchObject({ result: "lano", n: 6, s: 18, lift: 2.5 });
     expect(r.tone).toBe("bad");
     expect(r.status).toBe(
-      "Došlo lano! Při 6 nosných lanech je třeba přitáhnout 6 · 3 m = 18,0 m, ale máte jen 15 m. Bedna visí ve výšce 2,50 m. Zkuste méně nosných lan.",
+      "Došlo lano! Při 6 nosných lanech je třeba přitáhnout 6 · 3 m = 18,0 m, ale máte jen 15 m. Bedna visí jen 2,50 m nade dnem, okraj rokle je ve výšce 3 m – ven ji nevytáhnete. Zkuste méně nosných lan.",
     );
-    expect(r.log).toBe("3 pevné + 3 volné kladky, n = 6 – síla 250 N stačí, ale lano by muselo mít 18,0 m – došlo lano");
+    expect(r.log).toBe("3 pevné + 3 volné kladky, <i>n</i> = 6 – síla 250 N stačí, ale lano by muselo mít 18,0 m – došlo lano");
     expect(ms).toBeCloseTo(3125, 6);
   });
 
@@ -111,11 +111,11 @@ describe("kladky.evaluate", () => {
     const { o, r, ms } = run(1, 2, 1); // 2000 / 3 = 666,67 N
     expect(o.result).toBe("sila");
     expect(r.status).toBe("Bedna se ani nehnula! Potřebná síla je 667 N, ale tým udrží jen 450 N. Přidejte nosná lana – víc kladek.");
-    expect(r.log).toBe("2 pevné + 1 volné kladky, n = 3 – síla 667 N je moc velká – bedna se nehnula");
+    expect(r.log).toBe("2 pevné + 1 volné kladky, <i>n</i> = 3 – síla 667 N je moc velká – bedna se nehnula");
     expect(ms).toBe(1200);
   });
 
-  it("animates a success for the lift plus the move onto the ledge", () => {
-    expect(run(0, 2, 2).ms).toBeCloseTo(3750 + 1500, 6);
+  it("animates a success for the lift plus throwing the second rope, pulling across and setting down", () => {
+    expect(run(0, 2, 2).ms).toBeCloseTo(3750 + 1000 + 3500 + 700, 6);
   });
 });

@@ -1,8 +1,10 @@
-// Teacher dashboard: room code to share, settings, game controls, groups with live per-station progress,
-// student management, a detail view of one group (attempt logs, extra time) and the escape ranking.
+// Teacher dashboard: room code to share, settings (stations on the route, time for the escape), game controls, groups
+// with their escape clock and per-station progress of every member, student management, a detail view of one group
+// (every member's attempt logs) and the escape ranking.
 import { mmss } from "../../shared/format";
 import type { TeacherMessage } from "../../shared/protocol";
-import { LIMITS, STATION3_OPTIONS, groupName, routeOf, type GroupView, type PlayerView, type RoomSettings, type RoomView } from "../../shared/room";
+import { LEVEL_TEXT, LIMITS, SLOTS, groupName, routeOf, timeLeftMs, type GroupView, type PlayerView, type RoomSettings, type RoomView } from "../../shared/room";
+import { formatFreq, radioCode } from "../../shared/radio";
 import { stationDef } from "../../shared/stations";
 import type { StationId } from "../../shared/stations/types";
 import { RoomClient } from "../room-client";
@@ -136,24 +138,22 @@ export class TeacherScreen {
     const title = h("input", { attrs: { type: "text", maxlength: LIMITS.titleMax, placeholder: "např. 8.B – fyzika" } });
     title.value = s.title;
     title.addEventListener("change", () => set({ title: title.value }));
-    const st3 = h(
-      "select",
-      { attrs: { disabled: !lobby } },
-      ...STATION3_OPTIONS.map((id) => {
-        const o = h("option", { text: stationDef(id).title, attrs: { value: id } });
-        o.selected = id === s.station3;
-        return o;
-      }),
-    );
-    st3.addEventListener("change", () => set({ station3: st3.value as RoomSettings["station3"] }));
-    const order = h("select", null, h("option", { text: "libovolně", attrs: { value: "free" } }), h("option", { text: "postupně 1 → 5", attrs: { value: "sequential" } }));
-    order.value = s.order;
-    order.addEventListener("change", () => set({ order: order.value as RoomSettings["order"] }));
-    const raft = h("input", { attrs: { type: "checkbox" } });
-    raft.checked = s.raftLast;
-    raft.addEventListener("change", () => set({ raftLast: raft.checked }));
     const field = (label: string, input: HTMLElement, hint?: string) =>
       h("label", { class: "field" }, h("span", { text: label }), input, hint ? h("small", { class: "muted", text: hint }) : null);
+    // The station on each spot of the route (always played 1 → 5, the mountain before the raft).
+    const slots = SLOTS.map((slot, i) => {
+      const sel = h(
+        "select",
+        { attrs: { disabled: !lobby || slot.options.length < 2 } },
+        ...slot.options.map((id) => {
+          const o = h("option", { text: stationDef(id).title, attrs: { value: id } });
+          o.selected = id === s.route[i];
+          return o;
+        }),
+      );
+      sel.addEventListener("change", () => set({ route: s.route.map((x, j) => (j === i ? (sel.value as RoomSettings["route"][number]) : x)) }));
+      return h("label", { class: "slot-field" }, h("b", { class: "slot-no", text: String(i + 1) }), h("span", { class: "slot-story muted small", text: slot.story }), sel);
+    });
     return h(
       "section",
       { class: "card settings" },
@@ -161,30 +161,54 @@ export class TeacherScreen {
       field("Název hodiny", title),
       field("Počet skupin", num(s.groupCount, lobby ? LIMITS.groupsMin : s.groupCount, LIMITS.groupsMax, (v) => set({ groupCount: v })), lobby ? undefined : "Během hry lze skupiny jen přidat."),
       field("Nejvíc členů ve skupině", num(s.maxGroupSize, LIMITS.groupSizeMin, LIMITS.groupSizeMax, (v) => set({ maxGroupSize: v }))),
-      field("3. stanoviště", st3, lobby ? undefined : "Mění se jen před startem."),
-      field("Časový limit na stanoviště (min, 0 = bez limitu)", num(Math.round(s.timeLimitSec / 60), 0, 60, (v) => set({ timeLimitSec: v * 60 }))),
-      field("Pořadí stanovišť", order),
-      h("label", { class: "check" }, raft, h("span", { text: "Vor (útěk) až po vyřešení ostatních stanovišť" })),
+      field(
+        "Čas na útěk z ostrova (min, 0 = bez limitu)",
+        num(Math.round(s.timeLimitSec / 60), 0, LIMITS.timeLimitMaxSec / 60, (v) => set({ timeLimitSec: v * 60 })),
+        "Celkový čas skupiny na všech 5 stanovišť a vysílačku. Skupině můžete přidat čas tlačítkem +5 min.",
+      ),
+      h("h3", { class: "settings-sub", text: "Stanoviště na trase" }),
+      h("p", { class: "muted small", text: "Hraje se postupně 1 → 5, před vorem musí skupina vylézt na horu a zavolat loď. Každý člen skupiny má na stanovišti vlastní zadání; dál se jde, až ho vyřeší všichni." }),
+      ...slots,
+      lobby ? null : h("small", { class: "muted", text: "Stanoviště se mění jen před startem." }),
     );
   }
 
-  private elapsed(t: { elapsedMs: number; running: boolean }): number {
-    return t.elapsedMs + (t.running ? performance.now() - this.receivedAt : 0);
-  }
-
+  /** The team at one station: solved (with the time from the start), or how many members have solved their task. */
   private stationCell(r: RoomView, g: GroupView, id: StationId): HTMLElement {
     const s = g.stations[id];
     const d = stationDef(id);
-    const limit = r.settings.timeLimitSec * 1000;
-    if (!s || !s.opened) return h("div", { class: "cell cell-idle", title: d.title }, h("b", { text: String(d.number) }), h("span", { text: "—" }));
-    const ms = this.elapsed(s.timer);
-    const over = limit > 0 && !s.solved && ms >= limit;
+    const n = r.settings.route.indexOf(id) + 1;
+    if (!s || !s.opened) return h("div", { class: "cell cell-idle", title: d.title }, h("b", { text: String(n) }), h("span", { text: "—" }));
+    const done = g.seats.filter((x) => x.stations[id]?.solved).length;
     return h(
       "div",
-      { class: `cell ${s.solved ? "cell-ok" : over ? "cell-bad" : "cell-open"}`, title: `${d.title}: ${s.attempts} pokusů` },
-      h("b", { text: s.solved ? `${d.number} ✓` : String(d.number) }),
-      h("span", { class: "timer-cell", dataset: { ms: String(s.timer.elapsedMs), running: s.timer.running ? "1" : "" }, text: mmss(ms) }),
+      { class: `cell ${s.solved ? "cell-ok" : "cell-open"}`, title: `${d.title}: ${s.attempts} pokusů` },
+      h("b", { text: s.solved ? `${n} ✓` : String(n) }),
+      h("span", { text: s.solved ? (r.startedAt && s.solvedAt ? mmss(Math.max(0, s.solvedAt - r.startedAt)) : "✓") : `${done}/${g.seats.length} hotovo` }),
       h("small", { text: `${s.attempts}×` }),
+    );
+  }
+
+  /** The group's escape clock: time left (or used, without a limit), +5 min. */
+  private clock(r: RoomView, g: GroupView): HTMLElement {
+    const left = timeLeftMs(g, g.clock.elapsedMs);
+    const over = left !== null && left <= 0;
+    return h(
+      "div",
+      { class: `group-clock ${over ? "over" : ""}` },
+      h("span", {
+        class: "timer-cell",
+        dataset: { ms: String(g.clock.elapsedMs), running: g.clock.running ? "1" : "", limit: String(g.limitMs) },
+        text: over ? "čas vypršel" : left !== null ? `zbývá ${mmss(left)}` : mmss(g.clock.elapsedMs),
+      }),
+      g.limitMs && !g.escapedAt && r.phase !== "lobby"
+        ? h("button", {
+            class: "btn btn-small",
+            text: "+5 min",
+            attrs: { type: "button", title: "Přidat skupině 5 minut na útěk" },
+            on: { click: () => this.send({ type: "addTime", groupId: g.id, sec: 300 }) },
+          })
+        : null,
     );
   }
 
@@ -192,13 +216,6 @@ export class TeacherScreen {
     const route = routeOf(r.settings);
     const cards = r.groups.map((g) => {
       const members = r.players.filter((p) => p.groupId === g.id);
-      const variant = h(
-        "select",
-        { attrs: { disabled: r.phase !== "lobby", title: "Zadání (sada čísel) skupiny" } },
-        ...[0, 1, 2, 3].map((i) => h("option", { text: `zadání ${i + 1}`, attrs: { value: i } })),
-      );
-      variant.value = String(g.variant);
-      variant.addEventListener("change", () => this.send({ type: "variant", groupId: g.id, variant: Number(variant.value) }));
       return h(
         "article",
         { class: `group-card ${this.watched === g.id ? "watched" : ""} ${g.escapedAt ? "escaped" : ""}` },
@@ -206,8 +223,12 @@ export class TeacherScreen {
           "div",
           { class: "group-head" },
           h("h3", { text: groupName(g.id) }),
-          g.escapedAt ? h("span", { class: "badge badge-ok", text: "⛵ unikli" }) : null,
-          variant,
+          g.escapedAt
+            ? h("span", { class: "badge badge-ok", text: "⛵ unikli" })
+            : g.radioAt
+              ? h("span", { class: "badge badge-ok", text: "📡 spojení s lodí", title: `Frekvence ${formatFreq(radioCode(r.code, g.id).split(""))}` })
+              : h("span", { class: "badge", text: `📻 ${formatFreq(radioCode(r.code, g.id).split(""))}`, title: "Frekvence záchranné lodi této skupiny (pro případnou nápovědu)" }),
+          this.clock(r, g),
           h("button", {
             class: "btn btn-small",
             text: this.watched === g.id ? "Skrýt detail" : "Detail",
@@ -236,12 +257,24 @@ export class TeacherScreen {
     );
     move.value = p.groupId === null ? "" : String(p.groupId);
     move.addEventListener("change", () => this.send({ type: "assign", playerId: p.id, groupId: move.value === "" ? null : Number(move.value) }));
-    const where = p.at ? `${stationDef(p.at).number}. stanoviště` : "na ostrově";
+    const where = p.at ? `${r.settings.route.indexOf(p.at) + 1}. stanoviště` : "na ostrově";
+    const seat = p.groupId !== null ? r.groups[p.groupId]?.seats.find((s) => s.playerId === p.id) : undefined;
+    const route = r.settings.route;
     return h(
       "li",
       { class: p.online ? "" : "offline" },
       h("span", { class: `dot ${p.online ? "on" : ""}` }),
       h("span", { class: "member-name", text: p.name }),
+      seat
+        ? h(
+            "span",
+            { class: `member-task ${seat.level === "hard" ? "hard" : ""}`, title: `Zadání ${seat.variant + 1}, obtížnost ${LEVEL_TEXT[seat.level].toLowerCase()}` },
+            `z${seat.variant + 1}${seat.level === "hard" ? " 🔥" : ""} `,
+            ...route.map((id) => h("i", { class: `pip ${seat.stations[id]?.solved ? "ok" : seat.stations[id]?.opened ? "open" : ""}`, title: stationDef(id).title })),
+          )
+        : p.level === null && p.groupId !== null
+          ? h("small", { class: "muted", text: "vybírá obtížnost" })
+          : null,
       h("small", { class: "muted", text: p.online ? where : "offline" }),
       move,
       h("button", {
@@ -272,38 +305,28 @@ export class TeacherScreen {
     return h(
       "section",
       { class: "card" },
-      h("h2", { text: `${groupName(gid)} – detail (zadání ${g.variant + 1})` }),
-      ...routeOf(r.settings).map((id) => {
-        const st = this.rc.state(gid, id);
+      h("h2", { text: `${groupName(gid)} – detail` }),
+      ...routeOf(r.settings).flatMap((id, i) => {
         const d = stationDef(id);
-        const attempts = st?.attempts ?? [];
-        return h(
-          "details",
-          { class: "station-detail", attrs: { open: attempts.length > 0 } },
-          h(
-            "summary",
-            null,
-            h("b", { text: `${d.number}. ${d.title}` }),
-            ` – ${st?.solved ? "vyřešeno" : st ? `${attempts.length} pokusů` : "neotevřeno"}`,
-            st
-              ? h("button", {
-                  class: "btn btn-small",
-                  text: "+5 min",
-                  attrs: { type: "button", title: "Přidat skupině 5 minut na tomto stanovišti" },
-                  on: {
-                    click: (e) => {
-                      e.preventDefault();
-                      this.send({ type: "addTime", groupId: gid, stationId: id, sec: 300 });
-                    },
-                  },
-                })
-              : null,
-            h("a", { class: "btn btn-small", text: "Náhled", attrs: { href: `/?nahled=${id}&v=${g.variant}`, target: "_blank" } }),
-          ),
-          h(
-            "ol",
-            { class: "log" },
-            ...attempts
+        return g.seats.map((seat) => {
+          const st = this.rc.state(seat.playerId, id);
+          const name = r.players.find((p) => p.id === seat.playerId)?.name ?? "?";
+          const attempts = st?.attempts ?? [];
+          return h(
+            "details",
+            { class: "station-detail", attrs: { open: attempts.length > 0 && !st?.solved } },
+            h(
+              "summary",
+              null,
+              h("b", { text: `${i + 1}. ${d.title}` }),
+              ` · ${name} (zadání ${seat.variant + 1}${seat.level === "hard" ? ", těžší" : ""})`,
+              ` – ${st?.solved ? "vyřešeno" : st ? `${attempts.length} pokusů` : "neotevřeno"}`,
+              h("a", { class: "btn btn-small", text: "Náhled", attrs: { href: `/?nahled=${id}&v=${seat.variant}${seat.level === "hard" ? "&tezsi" : ""}`, target: "_blank" } }),
+            ),
+            h(
+              "ol",
+              { class: "log" },
+              ...attempts
               .slice()
               .reverse()
               .map((a) =>
@@ -312,11 +335,12 @@ export class TeacherScreen {
                   { class: `tone-${a.report.tone}` },
                   h("span", { class: "log-n", text: `Pokus ${a.n}` }),
                   h("span", { class: "log-text", html: a.report.log ?? "" }),
-                  h("span", { class: "log-by", text: `${a.by} · ${new Date(a.at).toLocaleTimeString("cs-CZ")}` }),
+                    h("span", { class: "log-by", text: `${a.by} · ${new Date(a.at).toLocaleTimeString("cs-CZ")}` }),
+                  ),
                 ),
-              ),
-          ),
-        );
+            ),
+          );
+        });
       }),
     );
   }
@@ -337,10 +361,13 @@ export class TeacherScreen {
             "li",
             { class: "ok" },
             h("b", { text: groupName(g.id) }),
-            ` ⛵ ${r.startedAt ? mmss(g.escapedAt! - r.startedAt) : ""}`,
+            ` ⛵ ${mmss(g.clock.elapsedMs)}`,
           ),
         ),
-        ...rest.map((g) => h("li", null, h("span", { text: groupName(g.id) }), h("small", { class: "muted", text: ` ${solvedCount(g)}/5 stanovišť` }))),
+        ...rest.map((g) => {
+          const left = timeLeftMs(g, g.clock.elapsedMs);
+          return h("li", null, h("span", { text: groupName(g.id) }), h("small", { class: "muted", text: ` ${solvedCount(g)}/5 stanovišť${left !== null && left <= 0 ? " · ⏰ čas vypršel" : ""}` }));
+        }),
       ),
     );
   }
@@ -350,7 +377,9 @@ export class TeacherScreen {
     const dt = performance.now() - this.receivedAt;
     for (const el of this.el.querySelectorAll<HTMLElement>(".timer-cell")) {
       if (!el.dataset.running) continue;
-      el.textContent = mmss(Number(el.dataset.ms) + dt);
+      const ms = Number(el.dataset.ms) + dt;
+      const limit = Number(el.dataset.limit ?? 0);
+      el.textContent = !limit ? mmss(ms) : ms >= limit ? "čas vypršel" : `zbývá ${mmss(limit - ms)}`;
     }
   }
 }

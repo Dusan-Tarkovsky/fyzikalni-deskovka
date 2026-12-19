@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import type { ClientMessage, CreateRoomResponse, ServerMessage } from "../src/shared/protocol";
 import { startServer, type RunningServer } from "../src/server/server";
+import { radioCode } from "../src/shared/radio";
 
 let srv: RunningServer;
 let base: string;
@@ -75,7 +76,7 @@ describe("rooms", () => {
     await none.next("error", (m) => m.code === "no_room");
   });
 
-  it("group play: synced params, server-evaluated attempts, rejection of forged input", async () => {
+  it("every member has their own task; the team goes on once everyone has solved theirs", async () => {
     const { code, hostToken } = await createRoom({ groupCount: 2, maxGroupSize: 2 });
     const teacher = new Client({ type: "hello", role: "teacher", code, hostToken });
     await teacher.next("welcome");
@@ -83,20 +84,24 @@ describe("rooms", () => {
     const b = new Client({ type: "hello", role: "student", code, token: token(2), name: "Bětka" });
     const c = new Client({ type: "hello", role: "student", code, token: token(3), name: "Cyril" });
     const aw = await a.next("welcome");
-    await b.next("welcome");
+    const bw = await b.next("welcome");
     await c.next("welcome");
     // Duplicate name is refused.
     const dup = new Client({ type: "hello", role: "student", code, token: token(4), name: "anička" });
     await dup.next("error", (m) => m.code === "name_taken");
 
     a.send({ type: "join", groupId: 0 });
-    await a.next("group", (m) => m.groupId === 0);
+    await a.next("group", (m) => m.groupId === 0 && m.playerId === aw.playerId);
     b.send({ type: "join", groupId: 0 });
-    await b.next("group", (m) => m.groupId === 0);
+    await b.next("group", (m) => m.groupId === 0 && m.playerId === bw.playerId);
     c.send({ type: "join", groupId: 0 });
     await c.next("error", (m) => m.code === "group_full");
     c.send({ type: "join", groupId: 1 });
     await c.next("group", (m) => m.groupId === 1);
+
+    // Every member of a group has a different task set.
+    const seats = (await teacher.next("room", (m) => m.room.groups[0].seats.length === 2)).room.groups[0].seats;
+    expect(seats.map((s) => s.variant).sort()).toEqual([0, 1]);
 
     // Before the start nothing can be attempted.
     a.send({ type: "attempt", stationId: "paka" });
@@ -112,43 +117,52 @@ describe("rooms", () => {
     a.send({ type: "params", stationId: "paka", params: { xB: -0.8, L: 99 } });
     expect((await a.next("notice")).notice.text).toMatch(/Neplatné/);
 
-    // A valid change reaches the other member (and not the other group).
+    // A valid change is Anička's own: Bětka's task is untouched.
     a.send({ type: "params", stationId: "paka", params: { xB: -0.8, L: 3 } });
-    const synced = await b.next("station", (m) => m.cause === "params");
-    expect(synced.state.params).toEqual({ xB: -0.8, L: 3 });
-    expect(synced.by).toBe(aw.playerId);
-    expect(c.msgs.some((m) => m.type === "station" && m.cause === "params")).toBe(false);
+    const own = await a.next("station", (m) => m.cause === "params");
+    expect(own.playerId).toBe(aw.playerId);
+    expect(own.state.params).toEqual({ xB: -0.8, L: 3 });
 
-    // Cyril (group 2) cannot touch group 1's station; his own station has default params.
-    c.send({ type: "attempt", stationId: "paka" });
-    const own = await c.next("station", (m) => m.cause === "attempt");
-    expect(own.groupId).toBe(1);
-    expect(own.state.last?.outcome.result).toBe("sila"); // defaults xB −1.5, L 3 for group 2's variant
-
-    // B fires the attempt; the server evaluates the stored params.
+    // Bětka tries her own task with the default params (variant 2: m = 350 kg) and fails.
     b.send({ type: "attempt", stationId: "paka" });
-    const res = await a.next("station", (m) => m.cause === "attempt");
-    expect(res.state.last?.outcome).toMatchObject({ result: "ok", ok: true });
-    expect(res.state.last?.by).toBe("Bětka");
-    expect(res.state.solved).toBe(true);
+    const bFail = await b.next("station", (m) => m.cause === "attempt");
+    expect(bFail.playerId).toBe(bw.playerId);
+    expect(bFail.state.last?.outcome.result).toBe("sila");
+    expect(a.msgs.some((m) => m.type === "station" && m.playerId === bw.playerId)).toBe(false);
+
+    // Anička solves hers; the team is not through yet, the next station stays locked.
+    a.send({ type: "attempt", stationId: "paka" });
+    const aOk = await a.next("station", (m) => m.cause === "attempt");
+    expect(aOk.state.last?.outcome).toMatchObject({ result: "ok", ok: true });
+    expect(aOk.state.solved).toBe(true);
+    const half = await teacher.next("room", (m) => !!m.room.groups[0].seats.find((s) => s.playerId === aw.playerId)?.stations.paka?.solved);
+    expect(half.room.groups[0].stations.paka?.solved).toBe(false);
+    a.send({ type: "attempt", stationId: "hydraulika" });
+    expect((await a.next("notice")).notice.text).toMatch(/celý tým/);
+
+    // Bětka solves hers (once her failed attempt has played): the station counts for the team.
+    skew += 2000;
+    b.send({ type: "params", stationId: "paka", params: { xB: -0.8, L: 3 } });
+    await b.next("station", (m) => m.cause === "params");
+    b.send({ type: "attempt", stationId: "paka" });
+    expect((await b.next("station", (m) => m.cause === "attempt")).state.solved).toBe(true);
+    const view = await teacher.next("room", (m) => !!m.room.groups[0].stations.paka?.solved);
+    expect(view.room.groups[0].stations.paka?.attempts).toBe(3);
     // While the animation runs, edits are refused.
-    a.send({ type: "params", stationId: "paka", params: { xB: -1, L: 3 } });
-    expect((await a.next("notice")).notice.text).toMatch(/doběhne/);
+    b.send({ type: "params", stationId: "paka", params: { xB: -1, L: 3 } });
+    expect((await b.next("notice")).notice.text).toMatch(/doběhne/);
 
     // Raft is locked until the other four stations are solved.
     a.send({ type: "attempt", stationId: "vor" });
     expect((await a.next("notice")).notice.text).toMatch(/Vor můžete stavět/);
 
-    // Teacher sees the progress.
-    const view = await teacher.next("room", (m) => !!m.room.groups[0].stations.paka?.solved);
-    expect(view.room.groups[0].stations.paka?.attempts).toBe(1);
-
-    // Reconnect with the same token resumes the same player and its group state.
+    // Reconnect with the same token resumes the same player and its own tasks.
     a.close();
     const a2 = new Client({ type: "hello", role: "student", code, token: token(1), name: "Anička" });
     const w2 = await a2.next("welcome");
     expect(w2.playerId).toBe(aw.playerId);
     const g = await a2.next("group");
+    expect(g.playerId).toBe(aw.playerId);
     expect(g.stations.paka?.solved).toBe(true);
 
     // Pause blocks attempts.
@@ -166,8 +180,41 @@ describe("rooms", () => {
     for (const x of [teacher, b, c, dup, again]) x.close();
   });
 
-  it("solving all five stations lets the group escape", async () => {
-    const { code, hostToken } = await createRoom({ groupCount: 1, order: "sequential" });
+  it("a member leaving completes the station for the rest; difficulty is per student", async () => {
+    const { code, hostToken } = await createRoom({ groupCount: 1 });
+    const teacher = new Client({ type: "hello", role: "teacher", code, hostToken });
+    await teacher.next("welcome");
+    const a = new Client({ type: "hello", role: "student", code, token: token(21), name: "Hana" });
+    const b = new Client({ type: "hello", role: "student", code, token: token(22), name: "Ivan" });
+    await a.next("welcome");
+    const bw = await b.next("welcome");
+    a.send({ type: "join", groupId: 0 });
+    await a.next("group");
+    b.send({ type: "join", groupId: 0 });
+    await b.next("group");
+    // Ivan picks the harder tasks.
+    b.send({ type: "level", level: "hard" });
+    const hv = await teacher.next("room", (m) => m.room.groups[0].seats.some((s) => s.level === "hard"));
+    expect(hv.room.players.find((p) => p.id === bw.playerId)?.level).toBe("hard");
+    teacher.send({ type: "start" });
+    await a.next("room", (m) => m.room.phase === "running");
+    a.send({ type: "params", stationId: "paka", params: { xB: -0.8, L: 3 } });
+    await a.next("station", (m) => m.cause === "params");
+    a.send({ type: "attempt", stationId: "paka" });
+    await a.next("station", (m) => m.cause === "attempt");
+    // Ivan has started: the difficulty is fixed now.
+    b.send({ type: "attempt", stationId: "paka" });
+    await b.next("station", (m) => m.cause === "attempt");
+    b.send({ type: "level", level: "normal" });
+    expect((await b.next("notice")).notice.text).toMatch(/nejde změnit/);
+    // The teacher moves Ivan out: Hana alone has solved the station.
+    teacher.send({ type: "assign", playerId: bw.playerId!, groupId: null });
+    await teacher.next("room", (m) => !!m.room.groups[0].stations.paka?.solved);
+    for (const x of [teacher, a, b]) x.close();
+  });
+
+  it("solving all five stations and calling the ship lets the group escape", async () => {
+    const { code, hostToken } = await createRoom({ groupCount: 1 });
     const teacher = new Client({ type: "hello", role: "teacher", code, hostToken });
     await teacher.next("welcome");
     teacher.send({ type: "start" });
@@ -175,9 +222,9 @@ describe("rooms", () => {
     await a.next("welcome");
     a.send({ type: "join", groupId: 0 });
     await a.next("group");
-    // Sequential order: station 2 is locked until 1 is solved.
+    // The route is played in order: station 2 is locked until 1 is solved.
     a.send({ type: "attempt", stationId: "hydraulika" });
-    expect((await a.next("notice")).notice.text).toMatch(/předchozí/);
+    expect((await a.next("notice")).notice.text).toMatch(/1\. stanoviště/);
     const solutions = [
       ["paka", { xB: -0.8, L: 3 }],
       ["hydraulika", { S1: 10, S2: 250 }],
@@ -186,19 +233,33 @@ describe("rooms", () => {
       ["vor", { pieces: ["sud", "sud", "sud"], built: true }],
     ] as const;
     for (const [stationId, params] of solutions) {
+      if (stationId === "vor") {
+        // The raft waits for the radio call from the mountain: a wrong frequency is only noise.
+        a.send({ type: "attempt", stationId: "vor" });
+        expect((await a.next("notice")).notice.text).toMatch(/záchrannou loď/);
+        const right = radioCode(code, 0);
+        a.send({ type: "radio", freq: right === "1234" ? "4321" : "1234" });
+        expect((await a.next("notice")).notice.text).toMatch(/šum/);
+        a.send({ type: "radio", freq: right });
+        await a.next("room", (m) => m.room.groups[0].radioAt !== null);
+      }
       a.send({ type: "params", stationId, params });
       await a.next("station", (m) => m.stationId === stationId && m.cause === "params");
       a.send({ type: "attempt", stationId });
       const r = await a.next("station", (m) => m.stationId === stationId && m.cause === "attempt");
       expect(r.state.last?.outcome.ok, stationId).toBe(true);
+      // the next station opens for the team
+      await a.next("room", (m) => !!m.room.groups[0].stations[stationId]?.solved);
     }
     const v = await teacher.next("room", (m) => m.room.groups[0].escapedAt !== null);
     expect(Object.values(v.room.groups[0].stations).every((s) => s?.solved)).toBe(true);
+    // The escape clock stopped.
+    expect(v.room.groups[0].clock.running).toBe(false);
     teacher.close();
     a.close();
   });
 
-  it("time limit refuses attempts once the station's clock ran out", async () => {
+  it("the escape time limit refuses attempts once it ran out; the teacher can add time", async () => {
     const { code, hostToken } = await createRoom({ timeLimitSec: 1 });
     const teacher = new Client({ type: "hello", role: "teacher", code, hostToken });
     await teacher.next("welcome");
@@ -207,19 +268,46 @@ describe("rooms", () => {
     await a.next("welcome");
     a.send({ type: "join", groupId: 0 });
     await a.next("group");
-    a.send({ type: "at", stationId: "kladky" });
-    await a.next("station", (m) => m.state.timer.running);
     skew += 1100;
-    a.send({ type: "attempt", stationId: "kladky" });
-    expect((await a.next("notice")).notice.text).toBe("Čas vypršel!");
-    // The teacher grants more time.
-    teacher.send({ type: "addTime", groupId: 0, stationId: "kladky", sec: 300 });
-    await a.next("station", (m) => m.cause === "sync" && m.state.timer.elapsedMs < 1000);
-    a.send({ type: "attempt", stationId: "kladky" });
+    a.send({ type: "attempt", stationId: "paka" });
+    expect((await a.next("notice")).notice.text).toMatch(/Čas vypršel/);
+    // The teacher grants more time: five full minutes from now.
+    teacher.send({ type: "addTime", groupId: 0, sec: 300 });
+    const v = await a.next("room", (m) => m.room.groups[0].limitMs > 1000);
+    expect(v.room.groups[0].limitMs - v.room.groups[0].clock.elapsedMs).toBeGreaterThan(299_000);
+    a.send({ type: "attempt", stationId: "paka" });
     const r = await a.next("station", (m) => m.cause === "attempt");
     expect(r.state.last?.outcome.result).toBe("sila");
     teacher.close();
     a.close();
+  });
+});
+
+describe("stored rooms", () => {
+  it("rooms saved before personal tasks keep the team's solved stations", async () => {
+    const { upgradeRoomData } = await import("../src/server/room");
+    const now = 1_000_000;
+    const old = {
+      v: 1,
+      code: "ABCDE",
+      ownerId: null,
+      hostHash: "x",
+      createdAt: 0,
+      settings: { title: "", groupCount: 1, maxGroupSize: 4, station3: "pristresek", timeLimitSec: 600, order: "free", raftLast: true },
+      phase: "running",
+      startedAt: now - 60_000,
+      endedAt: null,
+      players: [{ id: "p1", tokenHash: "h", name: "A", groupId: 0, at: null, joinedAt: 0 }],
+      groups: [{ id: 0, variant: 2, stations: { paka: { solved: true, solvedAt: now - 1000 }, hydraulika: { solved: false } }, escapedAt: null }],
+      banned: [],
+    };
+    const d = upgradeRoomData(old, now);
+    expect(d.v).toBe(2);
+    expect(d.settings.route).toEqual(["paka", "hydraulika", "pristresek", "kladky", "vor"]);
+    expect(d.settings.timeLimitSec).toBe(45 * 60);
+    expect(d.groups[0].solved).toEqual({ paka: now - 1000 });
+    expect(d.groups[0].acc).toBe(60_000);
+    expect(d.players[0].level).toBeNull();
   });
 });
 

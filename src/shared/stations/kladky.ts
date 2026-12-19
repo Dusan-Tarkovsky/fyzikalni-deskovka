@@ -1,6 +1,8 @@
 // Stanoviště 4 – Kladky a kladkostroje (port of legacy/stanoviste/kladky_stanoviste4.py).
-// The team hauls a crate out of a gorge to the ledge h = 3 m up. Students choose fixed pulleys on the beam (pevne)
-// and movable pulleys on the crate (volne); the crate hangs on n supporting ropes, F = m·g / n, rope pulled s = n·h.
+// The emergency crate fell out of the plane into a ravine between two hills; both rims are h = 3 m above its floor.
+// The team lifts the crate with a pulley block hanging from a trolley on a beam across the ravine, then pulls the
+// trolley to its rim with a second rope and sets the crate down there. Students choose fixed pulleys on the trolley (pevne) and
+// movable pulleys on the crate (volne); the crate hangs on n supporting ropes, F = m·g / n, rope pulled s = n·h.
 // Success: F ≤ team force AND n·h ≤ free rope.
 import { f1, f2 } from "../format";
 import { intIn, isRecord } from "../validate";
@@ -12,6 +14,8 @@ export interface KladkyVariant {
   fmax: number;
   /** Free rope the team can pull [m]. */
   lano: number;
+  /** Harder task: g = 9,81 N/kg, a shorter rope and no hint in the task text. */
+  hard?: boolean;
 }
 
 export interface KladkyParams {
@@ -40,8 +44,11 @@ export const KLADKY = {
   VOLNE_MAX: 3,
   /** Lift speed of the animation [m/s]. */
   SPEED: 0.8,
-  /** Move onto the ledge after a success [s]. */
-  PRESUN: 1.5,
+  /** After a success: the second rope is thrown to the trolley, the team pulls the crate across the ravine and
+   *  lowers it onto its ledge [s]. */
+  ZAVES: 1.0,
+  PRETAH: 3.5,
+  POLOZ: 0.7,
   /** Shaking when the force is too large [s]. */
   JITTER: 1.2,
 } as const;
@@ -58,12 +65,19 @@ export const kladky: StationDef<KladkyVariant, KladkyParams, KladkyOutcome> = {
   id: "kladky",
   number: 4,
   title: "Kladky a kladkostroje",
-  teaser: "Bedna se zásobami leží na dně rokle. Vytáhněte ji kladkostrojem na římsu.",
+  teaser: "Nouzová bedna z letadla leží na dně rokle mezi dvěma kopci. Vytáhněte ji kladkostrojem a přetáhněte ji k sobě.",
   variants: [
     { m: 150, g: 10, fmax: 400, lano: 15 },
     { m: 200, g: 10, fmax: 450, lano: 18 },
     { m: 120, g: 10, fmax: 350, lano: 15 },
     { m: 250, g: 10, fmax: 500, lano: 18 },
+  ],
+  // Harder: g = 9,81 N/kg and the force and the rope leave just one number of supporting ropes.
+  hard: [
+    { m: 140, g: 9.81, fmax: 360, lano: 13, hard: true },
+    { m: 190, g: 9.81, fmax: 380, lano: 16, hard: true },
+    { m: 110, g: 9.81, fmax: 280, lano: 13, hard: true },
+    { m: 230, g: 9.81, fmax: 390, lano: 19, hard: true },
   ],
   defaultParams: () => ({ pevne: 1, volne: 0 }),
   parseParams(raw) {
@@ -82,7 +96,7 @@ export const kladky: StationDef<KladkyVariant, KladkyParams, KladkyOutcome> = {
     return { result: "ok", ok: true, n, F, s, lift: KLADKY.H };
   },
   report(v, p, o): Report {
-    const head = `${p.pevne} pevné + ${p.volne} volné kladky, n = ${o.n}`;
+    const head = `${p.pevne} pevné + ${p.volne} volné kladky, <i>n</i> = ${o.n}`;
     const F = kladkyRound(o.F);
     switch (o.result) {
       case "neplatne":
@@ -98,13 +112,13 @@ export const kladky: StationDef<KladkyVariant, KladkyParams, KladkyOutcome> = {
           tone: "bad",
           status:
             `Došlo lano! Při ${o.n} nosných lanech je třeba přitáhnout ${o.n} · 3 m = ${f1(o.s)} m, ale máte jen ${v.lano} m. ` +
-            `Bedna visí ve výšce ${f2(o.lift)} m. Zkuste méně nosných lan.`,
+            `Bedna visí jen ${f2(o.lift)} m nade dnem, okraj rokle je ve výšce 3 m – ven ji nevytáhnete. Zkuste méně nosných lan.`,
           log: `${head} – síla ${F} N stačí, ale lano by muselo mít ${f1(o.s)} m – došlo lano`,
         };
       case "ok":
         return {
           tone: "ok",
-          status: `ÚSPĚCH! Síla ${F} N stačí a přitáhli jste ${f1(o.s)} m lana. Bedna je na římse! Můžete si vykreslit graf.`,
+          status: `ÚSPĚCH! Síla ${F} N stačí a přitáhli jste ${f1(o.s)} m lana. Bedna je venku z rokle a u vás! Můžete si vykreslit graf.`,
           log: `${head} – síla ${F} N, lano ${f1(o.s)} m – ÚSPĚCH`,
         };
     }
@@ -118,7 +132,7 @@ export const kladky: StationDef<KladkyVariant, KladkyParams, KladkyOutcome> = {
       case "lano":
         return (o.lift / KLADKY.SPEED) * 1000;
       case "ok":
-        return (o.lift / KLADKY.SPEED + KLADKY.PRESUN) * 1000;
+        return (o.lift / KLADKY.SPEED + KLADKY.ZAVES + KLADKY.PRETAH + KLADKY.POLOZ) * 1000;
     }
   },
 };

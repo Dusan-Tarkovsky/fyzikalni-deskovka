@@ -173,7 +173,45 @@ export function previews(): HTMLElement {
     "section",
     { class: "card" },
     h("h2", { text: "Náhled stanovišť" }),
-    h("p", { class: "muted", text: "Vyzkoušejte si stanoviště bez místnosti. Varianta = zadání skupiny 1–4." }),
+    h(
+      "p",
+      null,
+      h("a", { class: "btn btn-small", text: "▶ Úvodní animace (havárie letadla)", attrs: { href: "/?uvod", target: "_blank" } }),
+      h("span", { class: "muted small", text: " – studenti ji uvidí jednou, hned jak spustíte hru." }),
+    ),
+    h(
+      "p",
+      null,
+      h("a", { class: "btn btn-small", text: "📖 Polní deník a inventář", attrs: { href: "/?denik&n=2", target: "_blank" } }),
+      h("span", { class: "muted small", text: " – náhled po dvou splněných stanovištích (deník se otevírá klávesou Tab)." }),
+    ),
+    h(
+      "p",
+      null,
+      h("a", { class: "btn btn-small", text: "📻 Vysílačka na hoře", attrs: { href: "/?vysilacka", target: "_blank" } }),
+      " ",
+      h("a", { class: "btn btn-small", text: "🛳️ Scéna se záchrannou lodí", attrs: { href: "/?lod", target: "_blank" } }),
+      " ",
+      h("a", { class: "btn btn-small", text: "🎬 Záchrana a titulky", attrs: { href: "/?zachrana", target: "_blank" } }),
+      " ",
+      h("a", { class: "btn btn-small", text: "🚁 Přelet ostrova", attrs: { href: "/?prelet", target: "_blank" } }),
+    ),
+    h(
+      "p",
+      null,
+      h("span", { class: "muted small", text: "Scény po vyřešení stanoviště: " }),
+      ...(
+        [
+          ["paka", "🥫 1"],
+          ["hydraulika", "📻 2"],
+          ["barely", "🛢️ 3 barely"],
+          ["pristresek&s3=pristresek", "⛺ 3 přístřešek"],
+          ["kladky", "📦 4"],
+        ] as const
+      ).flatMap(([id, text]) => [h("a", { class: "btn btn-small", text, attrs: { href: `/?scena=${id}`, target: "_blank" } }), " "]),
+      h("span", { class: "muted small", text: " – stanoviště 1–4 splněná, frekvence v náhledu je 147,2 MHz." }),
+    ),
+    h("p", { class: "muted", text: "Vyzkoušejte si stanoviště bez místnosti. Každý člen skupiny dostane jiné zadání (1–4), podle své volby klasické nebo těžší." }),
     h(
       "table",
       { class: "table" },
@@ -190,7 +228,8 @@ export function previews(): HTMLElement {
             h(
               "td",
               { class: "row-actions" },
-              ...d.variants.map((_, i) => h("a", { class: "btn btn-small", text: `Skupina ${i + 1}`, attrs: { href: `/?nahled=${d.id}&v=${i}`, target: "_blank" } })),
+              ...d.variants.map((_, i) => h("a", { class: "btn btn-small", text: `Zadání ${i + 1}`, attrs: { href: `/?nahled=${d.id}&v=${i}`, target: "_blank" } })),
+              ...d.hard.map((_, i) => h("a", { class: "btn btn-small btn-hard", text: `🔥 ${i + 1}`, attrs: { href: `/?nahled=${d.id}&v=${i}&tezsi`, target: "_blank", title: `Těžší zadání ${i + 1}` } })),
             ),
           ),
         ),

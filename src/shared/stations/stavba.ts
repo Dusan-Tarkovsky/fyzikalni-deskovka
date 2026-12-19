@@ -166,6 +166,13 @@ export const stavba: StationDef<StavbaVariant, StavbaParams, StavbaOutcome> = {
     { spejle: 20, kryti: 1.1 },
     { spejle: 20, kryti: 0.7 },
   ],
+  // Harder: a roof over (almost) the whole width with only 14–15 sticks: every stick has to count.
+  hard: [
+    { spejle: 14, kryti: 1.1 },
+    { spejle: 15, kryti: 1.4 },
+    { spejle: 14, kryti: 1.4 },
+    { spejle: 15, kryti: 1.1 },
+  ],
   defaultParams: () => ({ bars: [] }),
   parseParams(raw, v) {
     if (!isRecord(raw) || !Array.isArray(raw.bars) || raw.bars.length > v.spejle) return null;

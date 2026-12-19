@@ -14,12 +14,14 @@ import {
   PlaneGeometry,
   Scene,
   Vector3,
+  type Object3D,
   type DirectionalLight,
   type Sprite,
 } from "three";
 import { clamp } from "../../shared/format";
 import type { StationId } from "../../shared/stations/types";
-import { PAL, at, bush, cyl, disposeTree, environment, label, mat, palm, person, rng, rock, water, type Water } from "./kit";
+import { PAL, at, box, bush, cyl, disposeTree, environment, label, mat, palm, person, rng, rock, rod, water, type Water } from "./kit";
+import { buildShip, type Ship } from "./ship";
 import type { CameraSpec, Stage, StageView } from "./stage";
 
 // ---------- island shape ----------
@@ -53,13 +55,16 @@ function naturalHeight(x: number, z: number): number {
  * - flat stations: sand at local y = 0;
  * - barely: beach at y = 0 down to the shoreline at x = −7.5, then the sea floor (sea on the −x side);
  * - vor: beach at y = 0 for x < −0.6, a bank down to −1.5 at x = 0.4, sea floor beyond (lagoon on the +x side);
- * - kladky: plateau at y = 3.1 with a ravine |x| < 1.4 (floor y = 0) running along z through the whole site.
+ * - kladky: a ravine |x| < 1.4 (floor y = −0.3) running along z through the whole site between two hills: both
+ *   rims at y = 2.7 (3 m above the floor, the lift h), the hills rising behind them to about 5.5.
  */
 export interface SiteShape {
   r1: number;
   r2: number;
   /** Local height; default flat 0. */
   local?(lx: number, lz: number): number;
+  /** Local height of a walkable surface the station builds over the terrain (e.g. the kladky rim caps), or null. */
+  deck?(lx: number, lz: number): number | null;
   /** Ravine carve (kladky) applied after the plateau, with its own extent along z. */
   ravine?: { halfWidth: number; floor: number; halfLength: number; fade: number };
   sand: boolean;
@@ -75,6 +80,16 @@ export interface SiteShape {
 export const SEA_LEVEL = 0.02;
 /** Height of a dry beach above the sea at the coastal stations. */
 export const BEACH_BERM = 0.35;
+
+/** Kladky: local height of both ravine rims (3 m above the floor at −0.3). */
+export const KLADKY_RIM = 2.7;
+
+/** Kladky: the two hills, flat rims along the ravine (|x| < 5) and a rounded hill top behind each (crest at |x| ≈ 8.5). */
+function kladkyHills(lx: number, lz: number): number {
+  const ax = Math.abs(lx);
+  const rise = smooth((ax - 4.8) / 3.4) * Math.exp(-(lz * lz) / 45);
+  return KLADKY_RIM + 2.9 * rise;
+}
 
 export const SITE_SHAPES: Record<StationId, SiteShape> = {
   paka: { r1: 8, r2: 12, sand: true, blockers: [[0, 0.2, 1.3], [-1.5, 0.75, 0.9]], zone: 7, signY: 4 },
@@ -101,11 +116,15 @@ export const SITE_SHAPES: Record<StationId, SiteShape> = {
     r1: 10,
     r2: 15,
     sand: false,
-    local: () => 3.1,
+    // A ravine between two hills: flat rims 3 m above the ravine floor (the lift h = 3 m), each hill rising behind.
+    local: kladkyHills,
     // Carved 2.0 wide so the 0.6 m terrain cells put the wall slope outside |x| 1.4; the station's rock walls
-    // (|x| 1.4…2.7) hide that slope near the apparatus.
-    ravine: { halfWidth: 2.0, floor: -0.02, halfLength: 15, fade: 4 },
-    blockers: [[3.4, 0, 0.9]],
+    // (|x| 1.4…2.7) hide that slope near the apparatus. The floor stays above the sea (the ravine opens to it).
+    ravine: { halfWidth: 2.0, floor: -0.3, halfLength: 15, fade: 4 },
+    // The station's rock-wall caps (|x| 1.4…2.7, |z| ≤ 8) are walkable up to their visible edge, keeping a body width off
+    // it; without this the carve (|x| < 2.0) stopped the player in the middle of the caps.
+    deck: (lx, lz) => (Math.abs(lx) >= 1.65 && Math.abs(lx) < 2.05 && Math.abs(lz) <= 8 ? KLADKY_RIM : null),
+    blockers: [[-3.8, -1.3, 0.35], [-3.8, 1.3, 0.35], [4.5, -0.2, 1.3]],
     zone: 9,
     signY: 7.5,
   },
@@ -204,6 +223,18 @@ export class Terrain {
     return y;
   }
 
+  /** Where people stand: the terrain, or a station's walkable deck above it. */
+  ground(x: number, z: number): number {
+    let y = this.height(x, z);
+    for (const s of this.sites) {
+      if (!s.shape.deck) continue;
+      const [lx, lz] = toLocal(s, x, z);
+      const d = s.shape.deck(lx, lz);
+      if (d !== null) y = Math.max(y, s.pos.y + d);
+    }
+    return y;
+  }
+
   /** 0..1, how much the ground here is a station's sand. */
   sand(x: number, z: number): number {
     let w = 0;
@@ -274,6 +305,13 @@ interface Walker {
 }
 
 const SPAWN = new Vector3(0, 0, 4);
+/** Top of the highest mountain (the natural hill in the north-west), where the radio reaches the rescue ship. */
+export const SUMMIT = new Vector3(-14, 0, -22);
+
+/** Radio progress shown on the island: none, the radio works, the ship answered. */
+export type RadioStage = "none" | "ready" | "done";
+/** Fuselage centre of the plane wreck in the hydraulika site's local coordinates (stations/hydraulika.ts builds it). */
+const WRECK_LOCAL = new Vector3(0, 0.6, -3.2);
 const SUN_DIR = new Vector3(-0.45, 1, 0.55).normalize();
 const WALK = 4.5;
 const RUN = 8;
@@ -307,6 +345,10 @@ export class World implements StageView {
   private focus: StationId | null = null;
   private near: StationId | null = null;
   private lastSent = { x: 0, z: 0, r: 0, at: 0 };
+  /** The intro plays: people, stations and signs are hidden. */
+  private cinematic = false;
+  /** A panel over the island takes the keyboard (the radio tuner): no walking. */
+  private frozen = false;
 
   constructor(
     private stage: Stage,
@@ -323,6 +365,7 @@ export class World implements StageView {
     this.sea.mesh.position.y = 0.02;
     s.add(this.sea.mesh);
     this.decorate();
+    this.buildSummit();
     for (const site of this.sites) {
       const root = new Group();
       root.position.copy(site.pos);
@@ -337,7 +380,7 @@ export class World implements StageView {
       const g = person({ shirt: o.player.color, height: 1.6 });
       const tag = label(o.player.name, { size: 0.42, background: "rgba(255,255,255,0.88)" });
       const p = SPAWN.clone();
-      p.y = this.terrain.height(p.x, p.z);
+      p.y = this.terrain.ground(p.x, p.z);
       g.position.copy(p);
       s.add(g, tag);
       this.player = { g, tag, target: p.clone(), yaw: -Math.PI / 2, key: "" };
@@ -378,7 +421,7 @@ export class World implements StageView {
   private onPointerUp = (e: PointerEvent) => {
     const d = this.downAt;
     this.downAt = null;
-    if (!d || this.focus || !this.player || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return; // a camera drag
+    if (!d || this.focus || this.frozen || !this.player || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return; // a camera drag
     const r = this.stage.canvas.getBoundingClientRect();
     const ndc = new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     const ray = new Raycaster();
@@ -428,9 +471,9 @@ export class World implements StageView {
     this.followCamera(true);
   }
 
-  private followCamera(fly: boolean): void {
+  private followCamera(fly: boolean, dur?: number): void {
     if (!this.player) {
-      this.stage.frame(this.camera, { fly });
+      this.stage.frame(this.camera, { fly, dur });
       return;
     }
     const p = this.player.g.position;
@@ -438,14 +481,157 @@ export class World implements StageView {
     const pos = p.clone().addScaledVector(back, 9).add(new Vector3(0, 6.5, 0));
     this.stage.frame(
       { position: [pos.x, pos.y, pos.z], target: [p.x, p.y + 1.2, p.z], fov: 50, minDistance: 3.5, maxDistance: 26, maxPolarAngle: Math.PI * 0.46 },
-      { fly },
+      { fly, dur },
     );
   }
 
   /** Initial camera: behind the player when walking, else the overview. */
-  start(): void {
-    this.stage.show(this);
-    this.followCamera(false);
+  start(flyDur = 0): void {
+    this.stage.show(this, { fly: flyDur > 0 });
+    this.followCamera(flyDur > 0, flyDur || undefined);
+  }
+
+  // ---------- intro cinematic ----------
+
+  /** Hide (on) or show again the people, the stations and their signs, e.g. while the intro borrows this scene.
+   *  keepSites: keep the stations themselves visible, without their name signs (the fly-over). */
+  setCinematic(on: boolean, keepSites = false): void {
+    this.cinematic = on;
+    if (!on) this.sea.mesh.position.set(0, this.sea.mesh.position.y, 0);
+    this.keys.clear();
+    this.goal = null;
+    if (this.marker) this.marker.visible = false;
+    const vis = !on;
+    if (this.player) this.player.g.visible = this.player.tag.visible = vis;
+    for (const w of this.peers.values()) w.g.visible = w.tag.visible = vis;
+    for (const root of this.roots.values()) root.visible = vis || keepSites;
+    for (const [sid, sign] of this.signs) if (sign.sprite) sign.sprite.visible = vis && sid !== this.focus;
+  }
+
+  /** Stop (on) or allow walking, e.g. while a panel over the island uses the arrow keys. */
+  setFrozen(on: boolean): void {
+    this.frozen = on;
+    this.keys.clear();
+    this.goal = null;
+    if (this.marker) this.marker.visible = false;
+  }
+
+  /** Height of what stands at world (x, z): the terrain or a visible part of the station's scene (a rock, a deck). */
+  surfaceAt(id: StationId, x: number, z: number): number {
+    let y = this.terrain.ground(x, z);
+    const root = this.roots.get(id);
+    if (root?.visible) {
+      const meshes: Mesh[] = [];
+      root.updateMatrixWorld(true);
+      root.traverseVisible((o) => {
+        if ((o as Mesh).isMesh) meshes.push(o as Mesh);
+      });
+      const ray = new Raycaster(new Vector3(x, y + 30, z), new Vector3(0, -1, 0));
+      const hit = ray.intersectObjects(meshes, false)[0];
+      if (hit) y = Math.max(y, hit.point.y);
+    }
+    return y;
+  }
+
+  /** Take out the things a station marks with userData.storyItem (its crate, radio, barrel…) while a scene shows the
+   *  item elsewhere – no two crates. Detached rather than hidden: the station may keep setting their visibility.
+   *  Returns a function that puts them back. */
+  hideStoryItems(id: StationId): () => void {
+    const taken: [Object3D, Object3D][] = [];
+    this.roots.get(id)?.traverse((o) => {
+      if (o.userData.storyItem && o.parent) taken.push([o, o.parent]);
+    });
+    for (const [o, parent] of taken) parent.remove(o);
+    return () => {
+      for (const [o, parent] of taken) parent.add(o);
+    };
+  }
+
+  /** The player's ground height and distance from the summit (null without a player). */
+  playerHeight(): { y: number; toSummit: number } | null {
+    const p = this.player?.g.position;
+    if (!p) return null;
+    return { y: this.terrain.ground(p.x, p.z), toSummit: Math.hypot(p.x - SUMMIT.x, p.z - SUMMIT.z) };
+  }
+
+  /** Sea waves and the shadow-casting sun around `focus`, for a view that borrows this scene. */
+  scenery(time: number, focus: Vector3, seaUnder?: Vector3): void {
+    // The sea plane is 420 m wide around the island; a camera far out would see its edge, so it can follow (snapped to
+    // whole wave cells, the waves stay put).
+    if (seaUnder) this.sea.mesh.position.set(Math.round(seaUnder.x / 6) * 6, this.sea.mesh.position.y, Math.round(seaUnder.z / 6) * 6);
+    this.sea.update(time);
+    this.sun.position.copy(focus).addScaledVector(SUN_DIR, 60);
+    this.sun.target.position.copy(focus);
+  }
+
+  /** Where the plane wreck lies (the hydraulika site's background): fuselage centre and the nose's heading. */
+  wreckPose(): { pos: Vector3; yaw: number } | null {
+    const s = this.site("hydraulika");
+    return s ? { pos: siteToWorld(s, WRECK_LOCAL), yaw: s.yaw } : null;
+  }
+
+  // ---------- the summit, the radio and the rescue ship ----------
+
+  private summit = { mast: new Group(), stage: "none" as RadioStage };
+  private ship: Ship | null = null;
+
+  /** Where the radio works best: the mountain top (with its ground height). */
+  summitPos(): Vector3 {
+    return SUMMIT.clone().setY(this.terrain.ground(SUMMIT.x, SUMMIT.z));
+  }
+
+  /** Where the rescue ship waits: out at sea beyond the raft's lagoon (or off the north-east coast). */
+  shipPose(): { pos: Vector3; yaw: number } {
+    const s = this.site("vor");
+    if (s) return { pos: siteToWorld(s, new Vector3(34, 0, 8)).setY(0), yaw: s.yaw + Math.PI / 2 };
+    return { pos: new Vector3(48, 0, -40), yaw: 0.6 };
+  }
+
+  /** The rescue ship (built on first use), anchored at shipPose(). */
+  rescueShip(): Ship {
+    if (!this.ship) {
+      this.ship = buildShip();
+      const p = this.shipPose();
+      this.ship.root.position.copy(p.pos);
+      this.ship.root.rotation.y = p.yaw;
+      this.ship.root.visible = false;
+      this.scene.add(this.ship.root);
+      const ship = this.ship;
+      this.addUpdater((_dt, t) => {
+        if (!ship.root.visible) return;
+        ship.update(t);
+        ship.root.position.y = 0.12 * Math.sin(t * 0.9);
+        ship.root.rotation.z = 0.02 * Math.sin(t * 0.7);
+      });
+    }
+    return this.ship;
+  }
+
+  private buildSummit(): void {
+    const top = this.summitPos();
+    const g = new Group();
+    g.position.copy(top);
+    // just a cairn: the players have to find the highest point themselves (only the signal meter helps)
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.9;
+      g.add(at(rock(0.35, 0.28, 0.32, 300 + i, 0x9a9286), Math.cos(a) * 0.55, 0.1 + (i > 4 ? 0.3 : 0), Math.sin(a) * 0.55 - 1.4));
+    }
+    // radio mast put up by the castaways (after the call)
+    const m = this.summit.mast;
+    for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [0, 0.5]]) m.add(rod(new Vector3(x, 0, z + 1.2), new Vector3(0, 5.5, 1.2), 0.05, PAL.metalDark));
+    m.add(at(cyl(0.03, 1.4, PAL.metalDark, 6), 0, 6.2, 1.2));
+    m.add(at(box(0.6, 0.35, 0.3, 0x33522e), 0.6, 0.18, 2.0));
+    m.visible = false;
+    g.add(m);
+    this.scene.add(g);
+  }
+
+  /** Show the radio progress on the island (the mast on the summit and the anchored ship after the call). */
+  setRadio(stage: RadioStage): void {
+    this.summit.stage = stage;
+    this.summit.mast.visible = stage === "done";
+    if (stage === "done") this.rescueShip().root.visible = true;
+    else if (this.ship) this.ship.root.visible = false;
   }
 
   // ---------- site signs ----------
@@ -471,7 +657,7 @@ export class World implements StageView {
     const sprite = label(txt, { size: 0.8, background: bg, color: sign.state === "open" ? "#1d2733" : "#ffffff" });
     sprite.position.copy(site.pos).add(new Vector3(0, site.shape.signY, 0));
     sprite.userData.baseY = sprite.position.y;
-    sprite.visible = this.focus !== site.id;
+    sprite.visible = this.focus !== site.id && !this.cinematic;
     this.scene.add(sprite);
     sign.sprite = sprite;
   }
@@ -488,13 +674,14 @@ export class World implements StageView {
         if (w) this.removeWalker(w);
         const g = person({ shirt: p.color, height: 1.6 });
         const tag = label(p.name, { size: 0.42, background: "rgba(255,255,255,0.88)" });
-        const y = this.terrain.height(p.x, p.z);
+        const y = this.terrain.ground(p.x, p.z);
         g.position.set(p.x, y, p.z);
+        g.visible = tag.visible = !this.cinematic;
         this.scene.add(g, tag);
         w = { g, tag, target: new Vector3(p.x, y, p.z), yaw: p.r, key };
         this.peers.set(p.id, w);
       }
-      w.target.set(p.x, this.terrain.height(p.x, p.z), p.z);
+      w.target.set(p.x, this.terrain.ground(p.x, p.z), p.z);
       w.yaw = p.r;
     }
     for (const [id, w] of this.peers)
@@ -514,7 +701,7 @@ export class World implements StageView {
   private onKey = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-    if (this.focus) return;
+    if (this.focus || this.frozen) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (["w", "a", "s", "d", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Shift"].includes(k)) {
       if (e.type === "keydown") this.keys.add(k);
@@ -531,7 +718,7 @@ export class World implements StageView {
 
   /** Can the player stand at (x, z), coming from height `from`, moving `step` metres? */
   private walkable(x: number, z: number, from: number, step: number): boolean {
-    const y = this.terrain.height(x, z);
+    const y = this.terrain.ground(x, z);
     if (y < -0.08) return false; // sea
     if (Math.abs(y - from) > Math.max(0.12, step * 1.1)) return false; // cliff / ravine wall
     for (const s of this.sites) {
@@ -578,7 +765,7 @@ export class World implements StageView {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       pl.yaw += d * Math.min(1, dt * 12);
     }
-    const ground = this.terrain.height(pos.x, pos.z);
+    const ground = this.terrain.ground(pos.x, pos.z);
     pos.y = ground + (moving ? Math.abs(Math.sin(performance.now() / 90)) * 0.05 : 0);
     pl.g.rotation.y = pl.yaw;
     // Nearest station within reach.
@@ -612,7 +799,7 @@ export class World implements StageView {
   /** Put the player somewhere (restored position after a reconnect). */
   placePlayer(x: number, z: number, r: number): void {
     if (!this.player) return;
-    const y = this.terrain.height(x, z);
+    const y = this.terrain.ground(x, z);
     if (y < -0.08) return;
     this.player.g.position.set(x, y, z);
     this.player.yaw = r;
@@ -685,6 +872,7 @@ export class World implements StageView {
     const t = this.terrain;
     const clear = (x: number, z: number, pad: number) => {
       if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 4) return false;
+      if (Math.hypot(x - SUMMIT.x, z - SUMMIT.z) < 4.5) return false;
       for (const site of this.sites) {
         const [lx, lz] = toLocal(site, x, z);
         if (Math.hypot(lx, lz) < site.shape.r1 + pad) return false;

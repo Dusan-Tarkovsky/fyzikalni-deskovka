@@ -1,5 +1,5 @@
 // WebSocket + HTTP contract. JSON, one object per frame, discriminated by `type`.
-import type { Notice, RoomSettings, RoomView, StationStateView } from "./room";
+import type { Level, Notice, RoomSettings, RoomView, StationStateView } from "./room";
 import type { StationId } from "./stations/types";
 
 export const WS_PATH = "/ws";
@@ -18,19 +18,23 @@ export type TeacherMessage =
   | { type: "reopen" }
   | { type: "assign"; playerId: string; groupId: number | null }
   | { type: "kick"; playerId: string }
-  | { type: "variant"; groupId: number; variant: number }
-  | { type: "addTime"; groupId: number; stationId: StationId; sec: number }
+  /** Extra time (or less, negative) for a group's escape. */
+  | { type: "addTime"; groupId: number; sec: number }
   | { type: "watch"; groupId: number | null };
 
 export type StudentMessage =
   | { type: "join"; groupId: number }
   | { type: "leave" }
+  /** The difficulty the student picks at the start. */
+  | { type: "level"; level: Level }
   | { type: "at"; stationId: StationId | null }
   /** Walking on the island: position (x, z) and heading r. */
   | { type: "pos"; x: number; z: number; r: number }
   | { type: "params"; stationId: StationId; params: unknown }
   | { type: "attempt"; stationId: StationId }
-  | { type: "reset"; stationId: StationId };
+  | { type: "reset"; stationId: StationId }
+  /** Tuning the radio on the mountain: the four digits of the frequency. */
+  | { type: "radio"; freq: string };
 
 export type ClientMessage = HelloMessage | TeacherMessage | StudentMessage | { type: "ping" };
 
@@ -47,12 +51,14 @@ export type ErrorCode =
 export type ServerMessage =
   | { type: "welcome"; role: "teacher" | "student"; playerId: string | null; room: RoomView }
   | { type: "room"; room: RoomView }
-  /** Full station states of one group (own group for students, the watched group for the teacher). */
-  | { type: "group"; groupId: number; serverNow: number; stations: Partial<Record<StationId, StationStateView>> }
-  /** One station changed; `cause` tells clients whether to animate (`attempt`) or just sync. */
+  /** Full station states of one member's tasks (own for students, every member of the watched group for the teacher). */
+  | { type: "group"; groupId: number; playerId: string; serverNow: number; stations: Partial<Record<StationId, StationStateView>> }
+  /** One member's station changed; `cause` tells clients whether to animate (`attempt`) or just sync. */
   | {
       type: "station";
       groupId: number;
+      /** Whose task it is. */
+      playerId: string;
       stationId: StationId;
       serverNow: number;
       state: StationStateView;

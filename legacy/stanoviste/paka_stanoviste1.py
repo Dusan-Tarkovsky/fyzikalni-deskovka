@@ -31,39 +31,39 @@ TEORIE = (
     "• <b>Jednozvratná páka</b> – osa otáčení je <u>na konci</u> tyče, břemeno i síla jsou na stejné straně od osy (kolečko, louskáček, otvírák na lahve). Tlačíme <u>nahoru</u>, proti tíze břemene.<br><br>" +
     "<b>3. Rameno síly</b><br>" +
     "Rameno síly je <b>vzdálenost</b> místa, kde síla působí, <b>od osy otáčení</b>. Měříme ho v metrech.<br>" +
-    "a<sub>1</sub> … rameno břemene (od osy k břemeni)<br>" +
-    "a<sub>2</sub> … rameno síly (od osy k místu, kde tlačíme)<br><br>" +
+    "<i>a</i><sub>1</sub> … rameno břemene (od osy k břemeni)<br>" +
+    "<i>a</i><sub>2</sub> … rameno síly (od osy k místu, kde tlačíme)<br><br>" +
     "<b>4. Tíhová síla</b><br>" +
-    "<span style='font-size:1.15em'><b>F<sub>g</sub> = m · g</b></span> &nbsp;&nbsp; g = 10 N/kg<br>" +
-    "Příklad: motor 200 kg → F<sub>g</sub> = 200 · 10 = 2 000 N<br><br>" +
+    "<span style='font-size:1.15em'><b><i>F</i><sub>g</sub> = <i>m</i> · <i>g</i></b></span> &nbsp;&nbsp; <i>g</i> = 10 N/kg<br>" +
+    "Příklad: motor 200 kg → <i>F</i><sub>g</sub> = 200 · 10 = 2 000 N<br><br>" +
     "<b>5. Moment síly</b><br>" +
-    "Otáčivý účinek síly popisuje <b>moment síly</b>: <span style='font-size:1.15em'><b>M = F · a</b></span> &nbsp; [N·m]<br>" +
+    "Otáčivý účinek síly popisuje <b>moment síly</b>: <span style='font-size:1.15em'><b><i>M</i> = <i>F</i> · <i>a</i></b></span> &nbsp; (jednotka N·m)<br>" +
     "Čím delší rameno, tím větší otáčivý účinek má stejná síla.<br><br>" +
     "<b>6. Rovnováha na páce (momentová věta)</b><br>" +
     "Páka je v rovnováze, když jsou momenty obou sil stejně velké:<br>" +
-    "<span style='font-size:1.2em'><b>F<sub>g</sub> · a<sub>1</sub> = F · a<sub>2</sub></b></span><br>" +
-    "Potřebná síla: <span style='font-size:1.2em'><b>F = F<sub>g</sub> · a<sub>1</sub> : a<sub>2</sub></b></span><br>" +
+    "<span style='font-size:1.2em'><b><i>F</i><sub>g</sub> · <i>a</i><sub>1</sub> = <i>F</i> · <i>a</i><sub>2</sub></b></span><br>" +
+    "Potřebná síla: <span style='font-size:1.2em'><b><i>F</i> = <i>F</i><sub>g</sub> · <i>a</i><sub>1</sub> : <i>a</i><sub>2</sub></b></span><br>" +
     "→ Čím <b>blíž</b> je břemeno k ose a čím <b>dál</b> od osy tlačíme, tím <b>menší</b> sílu potřebujeme.<br><br>" +
     "<b>7. Zlaté pravidlo mechaniky</b><br>" +
     "<i>Co ušetříme na síle, ztratíme na dráze.</i><br>" +
-    "Když konec tyče zvedneme o výšku h, břemeno se zvedne jen o: <span style='font-size:1.15em'><b>h<sub>b</sub> = h · a<sub>1</sub> : a<sub>2</sub></b></span><br>" +
+    "Když konec tyče zvedneme o výšku <i>h</i>, břemeno se zvedne jen o: <span style='font-size:1.15em'><b><i>h</i><sub>b</sub> = <i>h</i> · <i>a</i><sub>1</sub> : <i>a</i><sub>2</sub></b></span><br>" +
     "Malá síla = malý zdvih. Velký zdvih = velká síla. Musíme najít <b>rozumný kompromis</b>.<br><br>" +
     "<b>8. Řešený příklad</b><br>" +
-    "Motor 200 kg, délka tyče a<sub>2</sub> = 2 m, balvan (osa) je a<sub>1</sub> = 0,5 m od motoru, konec tyče zvedneme o 1 m.<br>" +
-    "F<sub>g</sub> = 200 · 10 = 2 000 N<br>" +
-    "F = 2 000 · 0,5 : 2 = <b>500 N</b><br>" +
-    "h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b>" +
+    "Motor 200 kg, délka tyče <i>a</i><sub>2</sub> = 2 m, balvan (osa) je <i>a</i><sub>1</sub> = 0,5 m od motoru, konec tyče zvedneme o 1 m.<br>" +
+    "<i>F</i><sub>g</sub> = 200 · 10 = 2 000 N<br>" +
+    "<i>F</i> = 2 000 · 0,5 : 2 = <b>500 N</b><br>" +
+    "<i>h</i><sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b>" +
     "</div>")
 
 GRAF_TEXT = (
     "<div style='display:block; box-sizing:border-box; width:760px; white-space:normal; background:#eef6ff; border-left:5px solid #1f5fbf; padding:10px 16px; line-height:1.5'>" +
     "<b>Jak číst graf</b><br>" +
     "• <span style='color:#1f3fff'><b>Modrá křivka</b></span> – jakou sílu potřebujete, když tlačíte v dané vzdálenosti od balvanu.<br>" +
-    "• <span style='color:#d00000'><b>Červená čára</b></span> – tíha motoru (tolik byste zvedali bez páky).<br>" +
+    "• <span style='color:#d00000'><b>Červená čára</b></span> – tíhová síla motoru (tolik byste zvedali bez páky).<br>" +
     "• <span style='color:#008800'><b>Zelená čára</b></span> – největší síla vašeho týmu.<br>" +
     "• <span style='color:#e07000'><b>Oranžový bod</b></span> – vaše tyč.<br><br>" +
-    "Potřebná síla a rameno síly jsou <b>nepřímo úměrné</b>: když rameno a<sub>2</sub> zvětšíme 2×, potřebná síla se 2× zmenší. " +
-    "Když tlačíme blíž k ose, než leží břemeno (a<sub>2</sub> &lt; a<sub>1</sub>), potřebná síla je <b>větší než tíha</b> motoru – páka nepomáhá. " +
+    "Potřebná síla a rameno síly jsou <b>nepřímo úměrné</b>: když rameno <i>a</i><sub>2</sub> zvětšíme 2×, potřebná síla se 2× zmenší. " +
+    "Když tlačíme blíž k ose, než leží břemeno (<i>a</i><sub>2</sub> &lt; <i>a</i><sub>1</sub>), potřebná síla je <b>větší než tíhová síla</b> motoru – páka nepomáhá. " +
     "Tým uspěje tam, kde je modrá křivka <b>pod</b> zelenou čárou." +
     "</div>")
 
@@ -213,7 +213,7 @@ def update_geometry():
 
 def update_info():
     s = "<b>" + cfg['nazev'] + " – zadání</b><br>"
-    s += "Hmotnost motoru: <b>" + f0(m_motor) + " kg</b>, g = " + f0(cfg['g']) + " N/kg<br>"
+    s += "Hmotnost motoru: <b>" + f0(m_motor) + " kg</b>, <i>g</i> = " + f0(cfg['g']) + " N/kg<br>"
     s += "Největší síla, kterou tým zvládne (tah nahoru na konci tyče): <b>" + f0(cfg['max_sila']) + " N</b><br>"
     s += "Konec tyče tým zvedne nejvýš o <b>" + f2(cfg['zdvih_konce']) + " m</b><br>"
     s += "Bedna je vysoká 35 cm – vytáhnete ji, až se motor zvedne aspoň o <b>" + f0(cfg['potrebny_zdvih'] * 100) + " cm</b><br>"
@@ -222,7 +222,7 @@ def update_info():
     w_m.text = "Hmotnost motoru: <b>" + f0(m_motor) + " kg</b>"
     GRAF[0] = True
     wt_xb.text = " vzdálenost balvanu od motoru: " + f2(abs(xB)) + " m (" + strana() + ")"
-    wt_L.text = " L = " + f2(L) + " m"
+    wt_L.text = " <i>L</i> = " + f2(L) + " m"
 
 GRAF = [True]   # graf se překreslí v hlavní smyčce
 
@@ -252,7 +252,7 @@ def stav(msg, barva):
 def zapis_pokus(vysl):
     global pokusy, log_text
     pokusy += 1
-    log_text = "Pokus " + str(pokusy) + ": balvan " + f2(abs(xB)) + " m " + strana() + " od motoru, L = " + f2(L) + " m, m = " + f0(m_motor) + " kg – " + vysl + "<br>" + log_text
+    log_text = "Pokus " + str(pokusy) + ": balvan " + f2(abs(xB)) + " m " + strana() + " od motoru, <i>L</i> = " + f2(L) + " m, <i>m</i> = " + f0(m_motor) + " kg – " + vysl + "<br>" + log_text
     wt_log.text = log_text
 
 def cas_zbyva():
@@ -378,11 +378,11 @@ def vykresli_graf(b):
     global gr, krivka, tiha, bod, tym, odemceno
     if gr is None:
         gr = graph(title="<b>Čím dál od osy tlačíte, tím menší sílu potřebujete</b>",
-                   xtitle="rameno síly a<sub>2</sub> = vzdálenost od balvanu, kde tým tlačí [m]",
-                   ytitle="potřebná síla F [kN]   (1 kN = 1000 N)",
+                   xtitle="rameno síly (vzdálenost od balvanu, kde tým tlačí) &nbsp; <i>a</i><sub>2</sub>/m",
+                   ytitle="potřebná síla &nbsp; <i>F</i>/kN   (1 kN = 1 000 N)",
                    width=760, height=380, xmin=0, xmax=L_MAX)
         krivka = gcurve(color=color.blue, width=3, label="síla potřebná ke zvednutí motoru")
-        tiha = gcurve(color=color.red, width=2, label="tíha motoru – tolik bychom zvedali bez páky")
+        tiha = gcurve(color=color.red, width=2, label="tíhová síla motoru – tolik bychom zvedali bez páky")
         tym = gcurve(color=vec(0, 0.6, 0), width=2, label="největší síla vašeho týmu")
         bod = gdots(color=vec(1, 0.5, 0), radius=7, label="vaše tyč")
         wt_graf.text = GRAF_TEXT

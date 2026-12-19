@@ -31,24 +31,24 @@ TEORIE = (
     "<div style='display:block; box-sizing:border-box; width:760px; white-space:normal; background:#fffdf3; border-left:5px solid #c0392b; padding:12px 18px; font-family:Georgia, serif; line-height:1.5'>" +
     "<h3 style='margin:0 0 6px 0; color:#c0392b'>Zápis do sešitu: Archimédův zákon</h3>" +
     "<b>1. Vztlaková síla</b><br>" +
-    "Na každé těleso ponořené do kapaliny působí kapalina silou svisle <b>vzhůru</b> – vztlakovou silou F<sub>vz</sub>.<br><br>" +
+    "Na každé těleso ponořené do kapaliny působí kapalina silou svisle <b>vzhůru</b> – vztlakovou silou <i>F</i><sub>vz</sub>.<br><br>" +
     "<b>2. Archimédův zákon</b><br>" +
     "<i>Těleso ponořené do kapaliny je nadlehčováno vztlakovou silou, jejíž velikost se rovná velikosti tíhové síly kapaliny stejného objemu, jako je ponořená část tělesa.</i>" +
-    "<div style='text-align:center; font-size:1.25em; margin:6px 0'><b>F<sub>vz</sub> = V · ρ<sub>k</sub> · g</b></div>" +
-    "V … objem ponořené části tělesa [m³], &nbsp; ρ<sub>k</sub> … hustota kapaliny [kg/m³], &nbsp; g = 10 N/kg<br><br>" +
+    "<div style='text-align:center; font-size:1.25em; margin:6px 0'><b><i>F</i><sub>vz</sub> = <i>V</i> · <i>ρ</i><sub>k</sub> · <i>g</i></b></div>" +
+    "<i>V</i> … objem ponořené části tělesa (v m³), &nbsp; <i>ρ</i><sub>k</sub> … hustota kapaliny (v kg/m³), &nbsp; <i>g</i> = 10 N/kg<br><br>" +
     "<b>3. Potopí se, vznáší se, nebo plove?</b><br>" +
-    "• F<sub>g</sub> > F<sub>vz</sub> … těleso <b>klesá ke dnu</b>, ρ<sub>t</sub> > ρ<sub>k</sub><br>" +
-    "• F<sub>g</sub> = F<sub>vz</sub> při úplném ponoření … těleso se <b>vznáší</b>, ρ<sub>t</sub> = ρ<sub>k</sub><br>" +
-    "• těleso <b>plove</b>, když se vynoří jen tolik, aby F<sub>vz</sub> = F<sub>g</sub>, ρ<sub>t</sub> < ρ<sub>k</sub><br><br>" +
+    "• <i>F</i><sub>g</sub> &gt; <i>F</i><sub>vz</sub> … těleso <b>klesá ke dnu</b>, <i>ρ</i><sub>t</sub> &gt; <i>ρ</i><sub>k</sub><br>" +
+    "• <i>F</i><sub>g</sub> = <i>F</i><sub>vz</sub> při úplném ponoření … těleso se <b>vznáší</b>, <i>ρ</i><sub>t</sub> = <i>ρ</i><sub>k</sub><br>" +
+    "• těleso <b>plove</b>, když se vynoří jen tolik, aby <i>F</i><sub>vz</sub> = <i>F</i><sub>g</sub>, <i>ρ</i><sub>t</sub> &lt; <i>ρ</i><sub>k</sub><br><br>" +
     "<b>4. Vor</b><br>" +
-    "Plováky vytlačí nejvýše objem V a dají největší vztlakovou sílu F<sub>vz,max</sub> = V · ρ<sub>k</sub> · g.<br>" +
-    "Vor neklesne ke dnu, když <b>F<sub>vz,max</sub> ≥ F<sub>g</sub></b> = celková hmotnost · g.<br>" +
+    "Plováky vytlačí nejvýše objem <i>V</i> a dají největší vztlakovou sílu <i>F</i><sub>vz,max</sub> = <i>V</i> · <i>ρ</i><sub>k</sub> · <i>g</i>.<br>" +
+    "Vor neklesne ke dnu, když <b><i>F</i><sub>vz,max</sub> ≥ <i>F</i><sub>g</sub></b> = <i>m</i><sub>celk</sub> · <i>g</i>.<br>" +
     "Pro bezpečnou plavbu potřebujeme <b>rezervu</b> – plováky nesmí být ponořené celé, jinak vlny zaplaví palubu.<br>" +
     "<br>" +
     "<b>5. Příklad</b><br>" +
-    "4 sudy po 0,2 m³: V = 0,8 m³, mořská voda ρ = 1025 kg/m³<br>" +
-    "F<sub>vz,max</sub> = 0,8 · 1025 · 10 = <b>8200 N</b><br>" +
-    "hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; F<sub>g</sub> = 420 · 10 = <b>4200 N</b><br>" +
+    "4 sudy po 0,2 m³: <i>V</i> = 0,8 m³, mořská voda <i>ρ</i><sub>k</sub> = 1025 kg/m³<br>" +
+    "<i>F</i><sub>vz,max</sub> = 0,8 · 1025 · 10 = <b>8200 N</b><br>" +
+    "hmotnost: plošina 60 kg + sudy 60 kg + náklad 300 kg = 420 kg, &nbsp; <i>F</i><sub>g</sub> = 420 · 10 = <b>4200 N</b><br>" +
     "8200 N je mnohem víc než 4200 N → vor bezpečně plove s rezervou.<br><br>" +
     "<b>6. Na čem ještě záleží</b><br>" +
     "• Těžký plovák, například kmen, sám mnoho vztlaku spotřebuje na udržení vlastní tíhy.<br>" +
@@ -128,8 +128,8 @@ O = vec(O0.x, O0.y, O0.z)
 
 sip_g = arrow(pos=vec(0, 0, 0), axis=vec(0, -1, 0), shaftwidth=0.07, color=color.red, visible=False)
 sip_vz = arrow(pos=vec(0, 0, 0), axis=vec(0, 1, 0), shaftwidth=0.07, color=vec(0.1, 0.65, 0.1), visible=False)
-lbl_g = label(pos=vec(0, 0, 0), text="F<sub>g</sub>", box=False, height=13, color=color.red, opacity=0, visible=False)
-lbl_vz = label(pos=vec(0, 0, 0), text="F<sub>vz</sub>", box=False, height=13, color=vec(0, 0.5, 0), opacity=0, visible=False)
+lbl_g = label(pos=vec(0, 0, 0), text="<i>F</i><sub>g</sub>", box=False, height=13, color=color.red, opacity=0, visible=False)
+lbl_vz = label(pos=vec(0, 0, 0), text="<i>F</i><sub>vz</sub>", box=False, height=13, color=vec(0, 0.5, 0), opacity=0, visible=False)
 
 def tvar(ti, p):
     # vytvoří plovák se spodkem v bodě p
@@ -238,7 +238,7 @@ def soucty():
 def update_info():
     s = "<b>" + cfg['nazev'] + " – zadání</b><br>"
     s += "Posádka a zásoby: <b>" + str(cfg['naklad']) + " kg</b>, &nbsp; plošina voru: <b>" + str(M_PLOSINA) + " kg</b><br>"
-    s += "Voda: " + cfg['voda'] + ", hustota <b>ρ = " + str(cfg['rho']) + " kg/m³</b>, &nbsp; g = " + str(G) + " N/kg<br>"
+    s += "Voda: " + cfg['voda'] + ", hustota <b><i>ρ</i> = " + str(cfg['rho']) + " kg/m³</b>, &nbsp; <i>g</i> = " + str(G) + " N/kg<br>"
     s += "Materiál: "
     for i in range(3):
         s += "<b>" + TYPY[i]['nazev'] + "</b> – objem " + f2(TYPY[i]['V']) + " m³, hmotnost " + str(TYPY[i]['m']) + " kg"
@@ -489,7 +489,7 @@ def hlaseni():
     Fmax = r[0] * cfg['rho'] * G
     Fg = (M_PLOSINA + r[1] + cfg['naklad']) * G
     proc = str(int(f_ponor * 100 + 0.5))
-    cisla = "F<sub>g</sub> = " + str(int(Fg + 0.5)) + " N, F<sub>vz,max</sub> = " + str(int(Fmax + 0.5)) + " N"
+    cisla = "<i>F</i><sub>g</sub> = " + str(int(Fg + 0.5)) + " N, <i>F</i><sub>vz,max</sub> = " + str(int(Fmax + 0.5)) + " N"
     if vysledek == 'potop':
         stav("Vor se potopil! Tíhová síla je větší než největší vztlaková síla plováků: " + cisla + ". Potřebujete větší objem plováků.", "#b00000")
         zapis_pokus("potopil se, " + cisla)
@@ -556,7 +556,7 @@ while True:
                 Fmax = r[0] * cfg['rho'] * G
                 Fg = (M_PLOSINA + r[1] + cfg['naklad']) * G
                 proc = str(int(f_ponor * 100 + 0.5))
-                stav("ÚSPĚCH! Vor bezpečně plove, F<sub>g</sub> = " + str(int(Fg + 0.5)) + " N, F<sub>vz,max</sub> = " + str(int(Fmax + 0.5)) + " N. VOR VYPLOUVÁ K ZÁCHRANĚ!", "#007a00")
+                stav("ÚSPĚCH! Vor bezpečně plove, <i>F</i><sub>g</sub> = " + str(int(Fg + 0.5)) + " N, <i>F</i><sub>vz,max</sub> = " + str(int(Fmax + 0.5)) + " N. VOR VYPLOUVÁ K ZÁCHRANĚ!", "#007a00")
                 zapis_pokus("ÚSPĚCH, vor vyplul")
                 btn_zapis.disabled = False
             else:

@@ -62,6 +62,6 @@ describe("barely.report / animMs", () => {
     const p = { L: 3 };
     const r = barely.report(V[0], p, barely.evaluate(V[0], p));
     expect(r.status).toBe("Barel sjel zpátky! Na rampě dlouhé 3,00 m je potřeba síla 600 N, ale tým zvládne jen 400 N. Prodlužte rampu.");
-    expect(r.log).toBe("rampa l = 3,00 m, síla 600 N – síla moc velká – barel sjel");
+    expect(r.log).toBe("rampa <i>l</i> = 3,00 m, síla 600 N – síla moc velká – barel sjel");
   });
 });

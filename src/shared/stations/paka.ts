@@ -11,6 +11,8 @@ export interface PakaVariant {
   maxSila: number;
   zdvihKonce: number;
   potrebnyZdvih: number;
+  /** Harder task: g = 9,81 N/kg, less handy units and no hints in the task text. */
+  hard?: boolean;
 }
 
 export interface PakaParams {
@@ -58,6 +60,13 @@ export const paka: StationDef<PakaVariant, PakaParams, PakaOutcome> = {
     { m: 250, g: 10, maxSila: 700, zdvihKonce: 1.4, potrebnyZdvih: 0.35 },
     { m: 400, g: 10, maxSila: 1100, zdvihKonce: 1.6, potrebnyZdvih: 0.35 },
   ],
+  // Harder: g = 9,81 N/kg, the mass in tonnes, a larger lift; the ratio a₁ : L must fit a narrow window.
+  hard: [
+    { m: 420, g: 9.81, maxSila: 1100, zdvihKonce: 1.6, potrebnyZdvih: 0.4, hard: true },
+    { m: 480, g: 9.81, maxSila: 1250, zdvihKonce: 1.5, potrebnyZdvih: 0.36, hard: true },
+    { m: 380, g: 9.81, maxSila: 1000, zdvihKonce: 1.4, potrebnyZdvih: 0.35, hard: true },
+    { m: 520, g: 9.81, maxSila: 1400, zdvihKonce: 1.7, potrebnyZdvih: 0.44, hard: true },
+  ],
   defaultParams: () => ({ xB: -1.5, L: 3.0 }),
   parseParams(raw) {
     if (!isRecord(raw)) return null;
@@ -76,7 +85,7 @@ export const paka: StationDef<PakaVariant, PakaParams, PakaOutcome> = {
     return { result: "ok", ok: true, F, h, theta };
   },
   report(_v, p, o): Report {
-    const head = `balvan ${f2(Math.abs(p.xB))} m ${strana(p)} od motoru, L = ${f2(p.L)} m`;
+    const head = `balvan ${f2(Math.abs(p.xB))} m ${strana(p)} od motoru, <i>L</i> = ${f2(p.L)} m`;
     const cm = f1(o.h * 100);
     switch (o.result) {
       case "geometrie":

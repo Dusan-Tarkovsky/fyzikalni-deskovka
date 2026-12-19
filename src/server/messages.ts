@@ -1,7 +1,7 @@
 // Strict parsing of client WebSocket frames. Station parameters stay `unknown` here: the station's own
 // parseParams validates them against the group's variant.
 import type { ClientMessage } from "../shared/protocol";
-import { LIMITS, STATION3_OPTIONS, type RoomSettings } from "../shared/room";
+import { LEVELS, LIMITS, parseRoute, type Level, type RoomSettings } from "../shared/room";
 import { isStationId } from "../shared/stations";
 import { intIn, isRecord, text } from "../shared/validate";
 
@@ -35,24 +35,18 @@ export function parseSettings(raw: unknown): Partial<RoomSettings> | null {
         out.maxGroupSize = n;
         break;
       }
-      case "station3":
-        if (!STATION3_OPTIONS.includes(v as never)) return null;
-        out.station3 = v as RoomSettings["station3"];
+      case "route": {
+        const route = parseRoute(v);
+        if (!route) return null;
+        out.route = route;
         break;
+      }
       case "timeLimitSec": {
         const n = intIn(v, 0, LIMITS.timeLimitMaxSec);
         if (n === null) return null;
         out.timeLimitSec = n;
         break;
       }
-      case "order":
-        if (v !== "free" && v !== "sequential") return null;
-        out.order = v;
-        break;
-      case "raftLast":
-        if (typeof v !== "boolean") return null;
-        out.raftLast = v;
-        break;
       default:
         return null;
     }
@@ -106,17 +100,14 @@ export function parseClientMessage(data: string): ClientMessage | null {
       const playerId = str(m.playerId, ID);
       return playerId ? { type: "kick", playerId } : null;
     }
-    case "variant": {
-      const groupId = intIn(m.groupId, 0, LIMITS.groupsMax - 1);
-      const variant = intIn(m.variant, 0, 3);
-      return groupId !== null && variant !== null ? { type: "variant", groupId, variant } : null;
-    }
     case "addTime": {
       const groupId = intIn(m.groupId, 0, LIMITS.groupsMax - 1);
       const sec = intIn(m.sec, -3600, 3600);
-      if (groupId === null || sec === null || !isStationId(m.stationId)) return null;
-      return { type: "addTime", groupId, stationId: m.stationId, sec };
+      if (groupId === null || sec === null) return null;
+      return { type: "addTime", groupId, sec };
     }
+    case "level":
+      return LEVELS.includes(m.level as Level) ? { type: "level", level: m.level as Level } : null;
     case "watch": {
       if (m.groupId === null) return { type: "watch", groupId: null };
       const groupId = intIn(m.groupId, 0, LIMITS.groupsMax - 1);
@@ -140,6 +131,8 @@ export function parseClientMessage(data: string): ClientMessage | null {
     case "attempt":
     case "reset":
       return isStationId(m.stationId) ? { type: m.type, stationId: m.stationId } : null;
+    case "radio":
+      return typeof m.freq === "string" && /^[0-9]{4}$/.test(m.freq) ? { type: "radio", freq: m.freq } : null;
     default:
       return null;
   }

@@ -17,6 +17,7 @@ import {
 import { Arrow, PAL, alignBetween, at, ball, box, label, mat, ownMat, pebbles, rng, rod } from "../render/kit";
 import { choice, slider } from "../ui/controls";
 import { h } from "../ui/dom";
+import { q, taskHtml } from "../ui/task";
 import { GC } from "../ui/graph";
 import { Timeline } from "./anim";
 import type { StationClient } from "./types";
@@ -52,38 +53,38 @@ export const pristresekClient: StationClient<PristresekVariant, PristresekParams
   runningStatus: () => "Přichází vítr…",
   graphText: `<h4>Jak číst graf</h4>
 <ul>
-<li><b style="color:${GC.blue}">Modrá přímka</b> – jak velká síla táhne 1 kg vody dolů po vaší střeše při daném převýšení h.</li>
+<li><b style="color:${GC.blue}">Modrá přímka</b> – jak velká síla táhne 1&nbsp;kg vody dolů po vaší střeše při daném převýšení <i>h</i>.</li>
 <li><b style="color:${GC.green}">Zelená čára</b> – síla potřebná, aby voda opravdu stekla (listy ji drží). Pod ní voda zůstává na střeše a zatéká.</li>
 <li><b style="color:${GC.purple}">Fialová čára</b> – největší převýšení, kdy plachta ještě zakryje celý chráněný prostor. Vpravo od ní je střecha moc krátká.</li>
 <li><b style="color:${GC.orange}">Oranžový bod</b> – vaše střecha.</li>
 </ul>
-<p>Síla a převýšení jsou <b>přímo úměrné</b>: graf je přímka z počátku – když h zvětšíme 2×, síla se 2× zvětší.
+<p>Síla a převýšení jsou <b>přímo úměrné</b>: graf je přímka z počátku – když <i>h</i> zvětšíme 2×, síla se 2× zvětší.
 Přístřešek je v suchu, když je bod <b>nad zelenou čarou</b> a zároveň <b>vlevo od fialové</b>.</p>`,
   theory: `<h3>Zápis do sešitu: Nakloněná rovina a stabilita konstrukce</h3>
 <h4>1. Nakloněná rovina</h4>
 <p>Nakloněná rovina je rovná plocha skloněná pod úhlem k vodorovné rovině (rampa, střecha, kopec, šroub).<br>
-l … délka nakloněné roviny &nbsp; h … výška (převýšení)</p>
+<i>l</i> … délka nakloněné roviny &nbsp; <i>h</i> … výška (převýšení)</p>
 <h4>2. Síla na nakloněné rovině</h4>
-<p>Tíha tělesa G působí svisle dolů. Na nakloněné rovině ho po svahu táhne jen její část:</p>
-<p class="formula"><b>F = G · h : l</b></p>
-<p>→ Čím <b>strmější</b> rovina (větší h při stejné délce l), tím <b>větší</b> síla táhne těleso dolů.<br>
-→ Síla F je <b>přímo úměrná</b> výšce h: když h zvětšíme 2×, síla se 2× zvětší.<br>
+<p>Tíhová síla <i>F</i><sub>g</sub> působí na těleso svisle dolů. Na nakloněné rovině ho po svahu táhne jen její část:</p>
+<p class="formula"><b><i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i></b></p>
+<p>→ Čím <b>strmější</b> rovina (větší <i>h</i> při stejné délce <i>l</i>), tím <b>větší</b> síla táhne těleso dolů.<br>
+→ Síla <i>F</i> je <b>přímo úměrná</b> výšce <i>h</i>: když <i>h</i> zvětšíme 2×, síla se 2× zvětší.<br>
 Naopak: když těleso táhneme <b>nahoru</b>, pomůže nám co nejmírnější (dlouhá) rovina – menší síla, ale delší dráha (zlaté pravidlo mechaniky).</p>
 <h4>3. Proč stéká voda ze střechy</h4>
-<p>Na vodu na střeše působí síla F = G · h : l. Listy a drsný povrch vodu trochu drží.
-Voda steče, jen když je F dost velká, tedy když je střecha <b>dost strmá</b> (poměr h : l je dost velký).</p>
+<p>Na vodu na střeše působí síla <i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i>. Listy a drsný povrch vodu trochu drží.
+Voda steče, jen když je <i>F</i> dost velká, tedy když je střecha <b>dost strmá</b> (poměr <i>h</i> : <i>l</i> je dost velký).</p>
 <h4>4. Kolik střecha zakryje (Pythagorova věta)</h4>
-<p>Plachta délky l, zvednutá o h, zakryje vodorovně jen: <span class="formula"><b>c = √(l<sup>2</sup> − h<sup>2</sup>)</b></span><br>
+<p>Plachta délky <i>l</i>, zvednutá o <i>h</i>, zakryje vodorovně jen: <span class="formula"><b><i>c</i> = √(<i>l</i><sup>2</sup> − <i>h</i><sup>2</sup>)</b></span><br>
 → Čím strmější střecha, tím <b>menší</b> plochu zakryje. Musíme najít <b>rozumný kompromis</b>.</p>
 <h4>5. Stabilita konstrukce – tuhost trojúhelníku</h4>
 <p>Obdélníkový rám ze 4 tyčí se pod bočním tlakem (vítr) <b>zkosí</b> na kosodélník – úhly v rozích se mohou měnit.<br>
 <b>Trojúhelník je tuhý</b>: ze tří stran daných délek jde sestavit jen jeden trojúhelník, jeho tvar se nemůže změnit.<br>
 Proto se rámy zpevňují <b>šikmou vzpěrou</b> (úhlopříčkou) – rám se tím rozdělí na trojúhelníky (mosty, jeřáby, střešní krovy, stožáry).</p>
 <h4>6. Řešený příklad</h4>
-<p>Plachta l = 2 m, chceme zakrýt d = 1,6 m, voda steče při h : l ≥ 0,5.<br>
-Odtok: h ≥ 0,5 · 2 = <b>1 m</b><br>
-Krytí: √(2<sup>2</sup> − h<sup>2</sup>) ≥ 1,6 → h<sup>2</sup> ≤ 4 − 2,56 = 1,44 → h ≤ <b>1,2 m</b><br>
-Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při h = 1 m: F = 10 · 1 : 2 = <b>5 N</b>.</p>`,
+<p>Plachta <i>l</i> = 2&nbsp;m, chceme zakrýt <i>d</i> = 1,6&nbsp;m, voda steče při <i>h</i> : <i>l</i> ≥ 0,5.<br>
+Odtok: <i>h</i> ≥ 0,5 · 2&nbsp;m = <b>1&nbsp;m</b><br>
+Krytí: √((2&nbsp;m)<sup>2</sup> − <i>h</i><sup>2</sup>) ≥ 1,6&nbsp;m → <i>h</i><sup>2</sup> ≤ 4&nbsp;m<sup>2</sup> − 2,56&nbsp;m<sup>2</sup> = 1,44&nbsp;m<sup>2</sup> → <i>h</i> ≤ <b>1,2&nbsp;m</b><br>
+Vyhovuje převýšení od 1&nbsp;m do 1,2&nbsp;m. Pro 1&nbsp;kg vody při <i>h</i> = 1&nbsp;m: <i>F</i> = 10&nbsp;N · 1&nbsp;m : 2&nbsp;m = <b>5&nbsp;N</b>.</p>`,
 
   create(ctx) {
     const v = ctx.variant;
@@ -150,7 +151,7 @@ Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při h = 1 m: F = 10 · 1 
     const mRise = rod(new Vector3(), new Vector3(0, 1, 0), 0.018, PAL.red, 4);
     const mCapLo = box(0.14, 0.015, 0.015, PAL.red);
     const mCapHi = box(0.14, 0.015, 0.015, PAL.red);
-    const mLabel = label("h", { size: 0.2, color: "#b03020" });
+    const mLabel = label("*h*", { size: 0.2, color: "#b03020" });
     marker.add(mBase, mRise, mCapLo, mCapHi, mLabel);
     for (const m of [mBase, mRise, mCapLo, mCapHi]) m.castShadow = false;
     scene.add(marker);
@@ -311,7 +312,7 @@ Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při h = 1 m: F = 10 · 1 
       max: PRISTRESEK.H_MAX,
       step: PRISTRESEK.H_STEP,
       value: p.h,
-      format: (x) => `převýšení h = <b>${f2(x)} m</b>`,
+      format: (x) => `převýšení &nbsp; <i>h</i> = <b>${f2(x)}&nbsp;m</b>`,
       onInput: (x) => ctx.setParams({ ...p, h: x }),
     });
     const chBrace = choice({
@@ -329,10 +330,16 @@ Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při h = 1 m: F = 10 · 1 
       camera: { position: [-2.2, 3.5, 6.8], target: [-0.4, 1.1, 0], fov: 45, minDistance: 3.5, maxDistance: 12 },
       controls,
       info: () =>
-        `Délka střešní plachty z palmových listů: <b>l = ${f2(v.l)} m</b><br>` +
-        `Chráněný prostor (rohož se zásobami a vysílačkou) je široký <b>d = ${f2(v.d)} m</b> – plachta ho musí celý zakrýt<br>` +
-        `Předpověď: ${v.dest} a silný vítr. Voda z listů steče, jen když je <b>h : l ≥ ${f2(v.minPomer)}</b><br>` +
-        `Nízký okraj střechy je ve výšce 1 m, vysoký okraj o h výš.`,
+        taskHtml({
+          story: `Blíží se ${v.dest} a silný vítr. Z rámu a plachty z palmových listů postavte přístřešek, pod kterým zásoby a vysílačka zůstanou v suchu.`,
+          given: [
+            { label: "délka střešní plachty", value: v.hard ? q("l", String(Math.round(v.l * 100)), "cm") : q("l", f2(v.l), "m") },
+            { label: "šířka chráněného prostoru", value: v.hard ? q("d", String(Math.round(v.d * 100)), "cm") : q("d", f2(v.d), "m") },
+            { label: "voda steče, jen když", value: `<i>h</i> : <i>l</i> ≥ ${f2(v.minPomer)}` },
+          ],
+          goal: "Nastavte převýšení střechy a výztuhu rámu tak, aby rám vydržel vítr, voda stekla a plachta zakryla celý prostor.",
+          hint: v.hard ? undefined : "Nízký okraj střechy je ve výšce 1&nbsp;m, vysoký okraj o <i>h</i> výš.",
+        }),
       setParams(np) {
         p = np;
         slH.set(p.h);
@@ -408,14 +415,14 @@ Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při h = 1 m: F = 10 · 1 
         const hm = pristresekHMax(v);
         return {
           title: "<b>Čím strmější střecha, tím větší síla táhne vodu dolů</b>",
-          xtitle: "převýšení střechy h [m]",
-          ytitle: "síla táhnoucí 1 kg vody po střeše F [N]",
+          xtitle: "převýšení střechy &nbsp; <i>h</i>/m",
+          ytitle: "síla táhnoucí 1&nbsp;kg vody po střeše &nbsp; <i>F</i>/N",
           xmin: 0,
           xmax: PRISTRESEK.H_MAX,
           ymin: 0,
           ymax: 11,
           series: [
-            { kind: "line", color: GC.blue, width: 3, label: "síla F = G · h : l", points: [[0, 0], [v.l, PRISTRESEK.G_VODA]] },
+            { kind: "line", color: GC.blue, width: 3, label: "síla <i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i>", points: [[0, 0], [v.l, PRISTRESEK.G_VODA]] },
             { kind: "line", color: GC.green, width: 2, label: "potřebná síla, aby voda stekla", points: [[0, Fp], [PRISTRESEK.H_MAX, Fp]] },
             { kind: "line", color: GC.purple, width: 2, label: "hranice krytí (víc už plachta nezakryje)", points: [[hm, 0], [hm, PRISTRESEK.G_VODA]] },
             { kind: "dots", color: GC.orange, radius: 7, label: "vaše střecha", points: [[gp.h, pristresekForce(v, gp.h)]] },

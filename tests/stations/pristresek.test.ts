@@ -102,22 +102,22 @@ describe("pristresek.report / animMs", () => {
     expect(r0).toEqual({
       tone: "bad",
       status: "Rám bez výztuhy je obdélník – vítr ho zkosil a přístřešek se zbortil!",
-      log: "h = 0,60 m, bez výztuhy – zbortil se ve větru",
+      log: "<i>h</i> = 0,60 m, bez výztuhy – zbortil se ve větru",
     });
     expect(rep({ h: 0.6, brace: 1 }).status).toContain("Vodorovná příčka nepomohla");
     expect(rep({ h: 1.5, brace: 2 })).toEqual({
       tone: "warn",
       status: "Střecha je moc strmá – plachta zakryje vodorovně jen 2,60 m, ale prostor je široký 2,60 m. Na kraj zásob prší!",
-      log: "h = 1,50 m, šikmá vzpěra (trojúhelník) – málo zakryto (2,60 m)",
+      log: "<i>h</i> = 1,50 m, šikmá vzpěra (trojúhelník) – málo zakryto (2,60 m)",
     });
     expect(rep({ h: 0.6, brace: 2 })).toEqual({
       tone: "warn",
-      status: "Střecha je moc plochá (h : l = 0,20) – voda zůstává v listech a prosakuje dovnitř. Zásoby zmokly!",
-      log: "h = 0,60 m, šikmá vzpěra (trojúhelník) – zatéká (h : l = 0,20)",
+      status: "Střecha je moc plochá (<i>h</i> : <i>l</i> = 0,20) – voda zůstává v listech a prosakuje dovnitř. Zásoby zmokly!",
+      log: "<i>h</i> = 0,60 m, šikmá vzpěra (trojúhelník) – zatéká (<i>h</i> : <i>l</i> = 0,20)",
     });
     const ok = rep({ h: 1.2, brace: 2 });
     expect(ok.tone).toBe("ok");
-    expect(ok.log).toBe("h = 1,20 m, šikmá vzpěra (trojúhelník) – ÚSPĚCH (h : l = 0,40, krytí 2,75 m)");
+    expect(ok.log).toBe("<i>h</i> = 1,20 m, šikmá vzpěra (trojúhelník) – ÚSPĚCH (<i>h</i> : <i>l</i> = 0,40, krytí 2,75 m)");
     for (const p of [
       { h: 0, brace: 0 },
       { h: 2.5, brace: 2 },

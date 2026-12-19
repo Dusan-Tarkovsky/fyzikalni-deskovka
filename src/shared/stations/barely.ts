@@ -15,6 +15,8 @@ export interface BarelyVariant {
   fmax: number;
   /** Longest ramp that fits on the beach [m]. */
   lmax: number;
+  /** Harder task: the mass is not given, only the empty barrel and the litres of water in it (m = m₀ + V·ρ). */
+  voda?: number;
 }
 
 export interface BarelyParams {
@@ -52,6 +54,13 @@ export const barely: StationDef<BarelyVariant, BarelyParams, BarelyOutcome> = {
     { m: 100, h: 2.0, fmax: 350, lmax: 7.0 },
     { m: 180, h: 1.0, fmax: 350, lmax: 6.0 },
   ],
+  // Harder: the barrel's mass has to be worked out from the litres of water; only one or two ramps fit.
+  hard: [
+    { m: 138, voda: 120, h: 1.6, fmax: 330, lmax: 7.0 },
+    { m: 175, voda: 160, h: 1.25, fmax: 340, lmax: 7.0 },
+    { m: 130, voda: 110, h: 2.0, fmax: 390, lmax: 7.0 },
+    { m: 202, voda: 180, h: 1.1, fmax: 330, lmax: 7.0 },
+  ],
   defaultParams: () => ({ L: 3.0 }),
   parseParams(raw) {
     if (!isRecord(raw)) return null;
@@ -65,7 +74,7 @@ export const barely: StationDef<BarelyVariant, BarelyParams, BarelyOutcome> = {
     return { result: "ok", ok: true, F };
   },
   report(v, p, o): Report {
-    const head = `rampa l = ${f2(p.L)} m, síla ${f0(o.F)} N`;
+    const head = `rampa <i>l</i> = ${f2(p.L)} m, síla ${f0(o.F)} N`;
     switch (o.result) {
       case "voda":
         return {

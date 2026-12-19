@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import type { RoomSettings } from "../shared/room";
 import { randomToken, sha256 } from "./auth";
 import { log } from "./log";
-import { Room, newRoomData, type RoomData } from "./room";
+import { Room, newRoomData, upgradeRoomData } from "./room";
 import type { Store } from "./store";
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no I, L, O, 0, 1
@@ -57,7 +57,7 @@ export class Hub {
     if (live) return live;
     const row = this.store.room(code);
     if (!row) return null;
-    const room = new Room(JSON.parse(row.data) as RoomData, this.deps);
+    const room = new Room(upgradeRoomData(JSON.parse(row.data), this.now()), this.deps);
     this.rooms.set(code, room);
     return room;
   }

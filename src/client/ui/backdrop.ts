@@ -5,10 +5,11 @@ import { World } from "../render/world";
 import { STATION_CLIENTS } from "../stations";
 import { StationHost } from "../stations/host";
 import { LocalBackend } from "../stations/local";
+import { DEFAULT_ROUTE } from "../../shared/room";
 import { routeStations } from "./common";
 
 export function backdrop(stage: Stage): { dispose(): void } {
-  const route = routeStations({ station3: "barely" });
+  const route = routeStations({ route: DEFAULT_ROUTE });
   const world = new World(stage, route);
   const hosts = route.map(
     (st) =>

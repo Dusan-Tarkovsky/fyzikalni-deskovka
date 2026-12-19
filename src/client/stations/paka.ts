@@ -6,6 +6,7 @@ import { paka, PAKA, pakaA1, pakaForce, pakaLift, type PakaOutcome, type PakaPar
 import { Arrow, PAL, at, box, crate, cyl, label, pebbles, rock } from "../render/kit";
 import { slider } from "../ui/controls";
 import { h } from "../ui/dom";
+import { gText, nu, q, taskHtml } from "../ui/task";
 import { GC, sample } from "../ui/graph";
 import { Timeline } from "./anim";
 import type { StationClient } from "./types";
@@ -24,12 +25,12 @@ export const pakaClient: StationClient<PakaVariant, PakaParams, PakaOutcome> = {
   graphText: `<h4>Jak číst graf</h4>
 <ul>
 <li><b style="color:${GC.blue}">Modrá křivka</b> – jakou sílu potřebujete, když tlačíte v dané vzdálenosti od balvanu.</li>
-<li><b style="color:${GC.red}">Červená čára</b> – tíha motoru (tolik byste zvedali bez páky).</li>
+<li><b style="color:${GC.red}">Červená čára</b> – tíhová síla motoru (tolik byste zvedali bez páky).</li>
 <li><b style="color:${GC.green}">Zelená čára</b> – největší síla vašeho týmu.</li>
 <li><b style="color:${GC.orange}">Oranžový bod</b> – vaše tyč.</li>
 </ul>
-<p>Potřebná síla a rameno síly jsou <b>nepřímo úměrné</b>: když rameno a<sub>2</sub> zvětšíme 2×, potřebná síla se 2× zmenší.
-Když tlačíme blíž k ose, než leží břemeno (a<sub>2</sub> &lt; a<sub>1</sub>), potřebná síla je <b>větší než tíha</b> motoru – páka nepomáhá.
+<p>Potřebná síla a rameno síly jsou <b>nepřímo úměrné</b>: když rameno <i>a</i><sub>2</sub> zvětšíme 2×, potřebná síla se 2× zmenší.
+Když tlačíme blíž k ose, než leží břemeno (<i>a</i><sub>2</sub> &lt; <i>a</i><sub>1</sub>), potřebná síla je <b>větší než tíhová síla</b> motoru – páka nepomáhá.
 Tým uspěje tam, kde je modrá křivka <b>pod</b> zelenou čárou.</p>`,
   theory: `<h3>Zápis do sešitu: Páka</h3>
 <h4>1. Co je páka</h4>
@@ -37,32 +38,32 @@ Tým uspěje tam, kde je modrá křivka <b>pod</b> zelenou čárou.</p>`,
 <h4>2. Druhy pák</h4>
 <ul>
 <li><b>Dvojzvratná páka</b> – osa otáčení je <u>mezi</u> břemenem a silou (houpačka, nůžky, kleště).</li>
-<li><b>Jednozvratná páka</b> – osa otáčení je <u>na konci</u> tyče, břemeno i síla jsou na stejné straně od osy (kolečko, louskáček, otvírák na lahve). Tlačíme <u>nahoru</u>, proti tíze břemene.</li>
+<li><b>Jednozvratná páka</b> – osa otáčení je <u>na konci</u> tyče, břemeno i síla jsou na stejné straně od osy (kolečko, louskáček, otvírák na lahve). Tlačíme <u>nahoru</u>, proti tíhové síle břemene.</li>
 </ul>
 <h4>3. Rameno síly</h4>
-<p>Rameno síly je <b>vzdálenost</b> místa, kde síla působí, <b>od osy otáčení</b>. Měříme ho v metrech.<br>
-a<sub>1</sub> … rameno břemene (od osy k břemeni)<br>
-a<sub>2</sub> … rameno síly (od osy k místu, kde tlačíme)</p>
+<p>Rameno síly je <b>vzdálenost</b> místa, kde síla působí, <b>od osy otáčení</b>. Jednotkou je metr (m).<br>
+<i>a</i><sub>1</sub> … rameno břemene (od osy k břemeni)<br>
+<i>a</i><sub>2</sub> … rameno síly (od osy k místu, kde tlačíme)</p>
 <h4>4. Tíhová síla</h4>
-<p class="formula">F<sub>g</sub> = m · g &nbsp;&nbsp; g = 10 N/kg</p>
-<p>Příklad: motor 200 kg → F<sub>g</sub> = 200 · 10 = 2 000 N</p>
+<p class="formula"><i>F</i><sub>g</sub> = <i>m</i> · <i>g</i>, &nbsp;&nbsp; <i>g</i> = 10&nbsp;N/kg</p>
+<p>Příklad: motor 200&nbsp;kg → <i>F</i><sub>g</sub> = 200&nbsp;kg · 10&nbsp;N/kg = 2&nbsp;000&nbsp;N</p>
 <h4>5. Moment síly</h4>
-<p>Otáčivý účinek síly popisuje <b>moment síly</b>: <span class="formula">M = F · a</span> [N·m]<br>
+<p>Otáčivý účinek síly popisuje <b>moment síly</b>: <span class="formula"><i>M</i> = <i>F</i> · <i>a</i></span>, jednotkou je newtonmetr (N·m).<br>
 Čím delší rameno, tím větší otáčivý účinek má stejná síla.</p>
 <h4>6. Rovnováha na páce (momentová věta)</h4>
 <p>Páka je v rovnováze, když jsou momenty obou sil stejně velké:</p>
-<p class="formula">F<sub>g</sub> · a<sub>1</sub> = F · a<sub>2</sub></p>
-<p>Potřebná síla: <span class="formula">F = F<sub>g</sub> · a<sub>1</sub> : a<sub>2</sub></span><br>
+<p class="formula"><i>F</i><sub>g</sub> · <i>a</i><sub>1</sub> = <i>F</i> · <i>a</i><sub>2</sub></p>
+<p>Potřebná síla: <span class="formula"><i>F</i> = <i>F</i><sub>g</sub> · <i>a</i><sub>1</sub> : <i>a</i><sub>2</sub></span><br>
 → Čím <b>blíž</b> je břemeno k ose a čím <b>dál</b> od osy tlačíme, tím <b>menší</b> sílu potřebujeme.</p>
 <h4>7. Zlaté pravidlo mechaniky</h4>
 <p><i>Co ušetříme na síle, ztratíme na dráze.</i><br>
-Když konec tyče zvedneme o výšku h, břemeno se zvedne jen o: <span class="formula">h<sub>b</sub> = h · a<sub>1</sub> : a<sub>2</sub></span><br>
+Když konec tyče zvedneme o výšku <i>h</i>, břemeno se zvedne jen o: <span class="formula"><i>h</i><sub>b</sub> = <i>h</i> · <i>a</i><sub>1</sub> : <i>a</i><sub>2</sub></span><br>
 Malá síla = malý zdvih. Velký zdvih = velká síla. Musíme najít <b>rozumný kompromis</b>.</p>
 <h4>8. Řešený příklad</h4>
-<p>Motor 200 kg, délka tyče a<sub>2</sub> = 2 m, balvan (osa) je a<sub>1</sub> = 0,5 m od motoru, konec tyče zvedneme o 1 m.<br>
-F<sub>g</sub> = 200 · 10 = 2 000 N<br>
-F = 2 000 · 0,5 : 2 = <b>500 N</b><br>
-h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
+<p>Motor <i>m</i> = 200&nbsp;kg, délka tyče <i>a</i><sub>2</sub> = 2&nbsp;m, balvan (osa) je <i>a</i><sub>1</sub> = 0,5&nbsp;m od motoru, konec tyče zvedneme o <i>h</i> = 1&nbsp;m.<br>
+<i>F</i><sub>g</sub> = 200&nbsp;kg · 10&nbsp;N/kg = 2&nbsp;000&nbsp;N<br>
+<i>F</i> = 2&nbsp;000&nbsp;N · 0,5&nbsp;m : 2&nbsp;m = <b>500&nbsp;N</b><br>
+<i>h</i><sub>b</sub> = 1&nbsp;m · 0,5&nbsp;m : 2&nbsp;m = 0,25&nbsp;m = <b>25&nbsp;cm</b></p>`,
 
   create(ctx) {
     // The plane must be bound to world coordinates for dragging: the root is placed and rotated on the island.
@@ -99,6 +100,7 @@ h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
     const cross2 = box(0.012, 0.035, 0.1, PAL.red);
     cross2.position.set(0.386, CH / 2, 0);
     crateG.add(sign, cross1, cross2);
+    crateG.userData.storyItem = true; // shown by the scene after solving instead (ui/station-scene.ts): hidden meanwhile
     scene.add(crateG);
 
     // Plane engine.
@@ -145,7 +147,7 @@ h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
     scene.add(bar);
     const arrow = new Arrow(PAL.orange, 0.04);
     scene.add(arrow);
-    const arrowLabel = label("F", { size: 0.22, color: "#c05a00" });
+    const arrowLabel = label("*F*", { size: 0.22, color: "#c05a00" });
     scene.add(arrowLabel);
 
     const tl = new Timeline();
@@ -164,7 +166,7 @@ h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
     }
 
     // ----- controls -----
-    const xbText = (x: number) => `vzdálenost balvanu od motoru: <b>${f2(Math.abs(x))} m</b> (${x < 0 ? "vlevo" : "vpravo"})`;
+    const xbText = (x: number) => `vzdálenost balvanu od motoru: <b>${f2(Math.abs(x))}&nbsp;m</b> (${x < 0 ? "vlevo" : "vpravo"})`;
     const slXb = slider({
       label: "Poloha balvanu (nebo táhněte balvan myší)",
       min: PAKA.XB_MIN,
@@ -180,7 +182,7 @@ h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
       max: PAKA.L_MAX,
       step: PAKA.L_STEP,
       value: p.L,
-      format: (L) => `L = <b>${f2(L)} m</b>`,
+      format: (L) => `<i>L</i> = <b>${f2(L)}&nbsp;m</b>`,
       onInput: (L) => ctx.setParams({ ...p, L }),
     });
     const controls = h("div", { class: "ctl-group" }, slXb.el, slL.el);
@@ -230,11 +232,19 @@ h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
       camera: { position: [0.4, 4.3, 7.4], target: [0, 0.7, 0.4], fov: 45, minDistance: 4, maxDistance: 12 },
       controls,
       info: () =>
-        `Hmotnost motoru: <b>${f0(v.m)} kg</b>, g = ${f0(v.g)} N/kg<br>` +
-        `Největší síla, kterou tým zvládne (tah nahoru na konci tyče): <b>${f0(v.maxSila)} N</b><br>` +
-        `Konec tyče tým zvedne nejvýš o <b>${f2(v.zdvihKonce)} m</b><br>` +
-        `Bedna je vysoká 35 cm – vytáhnete ji, až se motor zvedne aspoň o <b>${f0(v.potrebnyZdvih * 100)} cm</b><br>` +
-        `Úchyt motoru (žlutý) je v bodě <b>0</b> měřítka. Vzdálenosti odečítejte na měřítku.`,
+        taskHtml({
+          story: "Utržený motor letadla leží na bedně se zásobami. Tým ho nadzvedne pákou – tyčí opřenou o balvan.",
+          given: [
+            { label: "hmotnost motoru", value: v.hard ? q("m", f2(v.m / 1000), "t") : q("m", f0(v.m), "kg") },
+            { label: "tíhové zrychlení", value: q("g", gText(v.g), "N/kg") },
+            { label: "největší síla týmu (tah nahoru na konci tyče)", value: q("F", f0(v.maxSila), "N", "max") },
+            { label: "o kolik tým zvedne konec tyče", value: q("h", f2(v.zdvihKonce), "m") },
+          ],
+          goal: v.hard
+            ? `Zvedněte motor aspoň o <b>${nu(f0(v.potrebnyZdvih * 100), "cm")}</b>, aby šla bedna vytáhnout.`
+            : `Zvedněte motor aspoň o <b>${nu(f0(v.potrebnyZdvih * 100), "cm")}</b>, aby šla bedna (vysoká ${nu("35", "cm")}) vytáhnout.`,
+          hint: "Žlutý úchyt motoru je v bodě 0 měřítka na písku. Vzdálenosti odečítejte na měřítku.",
+        }),
       setParams(np) {
         p = np;
         slXb.set(p.xB);
@@ -306,15 +316,15 @@ h<sub>b</sub> = 1 · 0,5 : 2 = 0,25 m = <b>25 cm</b></p>`,
         const a = pakaA1(gp);
         return {
           title: "<b>Čím dál od osy tlačíte, tím menší sílu potřebujete</b>",
-          xtitle: "rameno síly a<sub>2</sub> = vzdálenost od balvanu, kde tým tlačí [m]",
-          ytitle: "potřebná síla F [kN] (1 kN = 1000 N)",
+          xtitle: "rameno síly (vzdálenost od balvanu, kde tým tlačí) &nbsp; <i>a</i><sub>2</sub>/m",
+          ytitle: "potřebná síla &nbsp; <i>F</i>/kN &nbsp; (1&nbsp;kN = 1&nbsp;000&nbsp;N)",
           xmin: 0,
           xmax: PAKA.L_MAX,
           ymin: 0,
           ymax: Math.max(Fg, Fm) * 2.2,
           series: [
             { kind: "line", color: GC.blue, width: 3, label: "síla potřebná ke zvednutí motoru", points: a > 0 ? sample((x) => (Fg * a) / x, a / 2, PAKA.L_MAX, 0.05) : [] },
-            { kind: "line", color: GC.red, label: "tíha motoru – tolik bychom zvedali bez páky", points: [[0, Fg], [PAKA.L_MAX, Fg]] },
+            { kind: "line", color: GC.red, label: "tíhová síla motoru – tolik bychom zvedali bez páky", points: [[0, Fg], [PAKA.L_MAX, Fg]] },
             { kind: "line", color: GC.green, label: "největší síla vašeho týmu", points: [[0, Fm], [PAKA.L_MAX, Fm]] },
             { kind: "dots", color: GC.orange, radius: 7, label: "vaše tyč", points: a > 0 ? [[gp.L, pakaForce(v, gp) / 1000]] : [] },
           ],

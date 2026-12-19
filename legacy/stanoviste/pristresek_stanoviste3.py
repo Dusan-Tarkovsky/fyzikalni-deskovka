@@ -23,38 +23,38 @@ TEORIE = (
     "<h3 style='margin:0 0 6px 0; color:#c0392b'>Zápis do sešitu: Nakloněná rovina a stabilita konstrukce</h3>" +
     "<b>1. Nakloněná rovina</b><br>" +
     "Nakloněná rovina je rovná plocha skloněná pod úhlem k vodorovné rovině (rampa, střecha, kopec, šroub).<br>" +
-    "l … délka nakloněné roviny &nbsp; h … výška (převýšení)<br><br>" +
+    "<i>l</i> … délka nakloněné roviny &nbsp; <i>h</i> … výška (převýšení)<br><br>" +
     "<b>2. Síla na nakloněné rovině</b><br>" +
-    "Tíha tělesa G působí svisle dolů. Na nakloněné rovině ho po svahu táhne jen její část:<br>" +
-    "<span style='font-size:1.2em'><b>F = G · h : l</b></span><br>" +
-    "→ Čím <b>strmější</b> rovina (větší h při stejné délce l), tím <b>větší</b> síla táhne těleso dolů.<br>" +
-    "→ Síla F je <b>přímo úměrná</b> výšce h: když h zvětšíme 2×, síla se 2× zvětší.<br>" +
+    "Tíhová síla <i>F</i><sub>g</sub> působí na těleso svisle dolů. Na nakloněné rovině ho po svahu táhne jen její část:<br>" +
+    "<span style='font-size:1.2em'><b><i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i></b></span><br>" +
+    "→ Čím <b>strmější</b> rovina (větší <i>h</i> při stejné délce <i>l</i>), tím <b>větší</b> síla táhne těleso dolů.<br>" +
+    "→ Síla <i>F</i> je <b>přímo úměrná</b> výšce <i>h</i>: když <i>h</i> zvětšíme 2×, síla se 2× zvětší.<br>" +
     "Naopak: když těleso táhneme <b>nahoru</b>, pomůže nám co nejmírnější (dlouhá) rovina – menší síla, ale delší dráha (zlaté pravidlo mechaniky).<br><br>" +
     "<b>3. Proč stéká voda ze střechy</b><br>" +
-    "Na vodu na střeše působí síla F = G · h : l. Listy a drsný povrch vodu trochu drží. " +
-    "Voda steče, jen když je F dost velká, tedy když je střecha <b>dost strmá</b> (poměr h : l je dost velký).<br><br>" +
+    "Na vodu na střeše působí síla <i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i>. Listy a drsný povrch vodu trochu drží. " +
+    "Voda steče, jen když je <i>F</i> dost velká, tedy když je střecha <b>dost strmá</b> (poměr <i>h</i> : <i>l</i> je dost velký).<br><br>" +
     "<b>4. Kolik střecha zakryje (Pythagorova věta)</b><br>" +
-    "Plachta délky l, zvednutá o h, zakryje vodorovně jen: <span style='font-size:1.15em'><b>c = √(l<sup>2</sup> − h<sup>2</sup>)</b></span><br>" +
+    "Plachta délky <i>l</i>, zvednutá o <i>h</i>, zakryje vodorovně jen: <span style='font-size:1.15em'><b><i>c</i> = √(<i>l</i><sup>2</sup> − <i>h</i><sup>2</sup>)</b></span><br>" +
     "→ Čím strmější střecha, tím <b>menší</b> plochu zakryje. Musíme najít <b>rozumný kompromis</b>.<br><br>" +
     "<b>5. Stabilita konstrukce – tuhost trojúhelníku</b><br>" +
     "Obdélníkový rám ze 4 tyčí se pod bočním tlakem (vítr) <b>zkosí</b> na kosodélník – úhly v rozích se mohou měnit.<br>" +
     "<b>Trojúhelník je tuhý</b>: ze tří stran daných délek jde sestavit jen jeden trojúhelník, jeho tvar se nemůže změnit.<br>" +
     "Proto se rámy zpevňují <b>šikmou vzpěrou</b> (úhlopříčkou) – rám se tím rozdělí na trojúhelníky (mosty, jeřáby, střešní krovy, stožáry).<br><br>" +
     "<b>6. Řešený příklad</b><br>" +
-    "Plachta l = 2 m, chceme zakrýt d = 1,6 m, voda steče při h : l ≥ 0,5.<br>" +
-    "Odtok: h ≥ 0,5 · 2 = <b>1 m</b><br>" +
-    "Krytí: √(2<sup>2</sup> − h<sup>2</sup>) ≥ 1,6 → h<sup>2</sup> ≤ 4 − 2,56 = 1,44 → h ≤ <b>1,2 m</b><br>" +
-    "Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při h = 1 m: F = 10 · 1 : 2 = <b>5 N</b>." +
+    "Plachta <i>l</i> = 2 m, chceme zakrýt <i>d</i> = 1,6 m, voda steče při <i>h</i> : <i>l</i> ≥ 0,5.<br>" +
+    "Odtok: <i>h</i> ≥ 0,5 · 2 = <b>1 m</b><br>" +
+    "Krytí: √(2<sup>2</sup> − <i>h</i><sup>2</sup>) ≥ 1,6 → <i>h</i><sup>2</sup> ≤ 4 − 2,56 = 1,44 → <i>h</i> ≤ <b>1,2 m</b><br>" +
+    "Vyhovuje převýšení od 1 m do 1,2 m. Pro 1 kg vody při <i>h</i> = 1 m: <i>F</i> = 10 · 1 : 2 = <b>5 N</b>." +
     "</div>")
 
 GRAF_TEXT = (
     "<div style='display:block; box-sizing:border-box; width:760px; white-space:normal; background:#eef6ff; border-left:5px solid #1f5fbf; padding:10px 16px; line-height:1.5'>" +
     "<b>Jak číst graf</b><br>" +
-    "• <span style='color:#1f3fff'><b>Modrá přímka</b></span> – jak velká síla táhne 1 kg vody dolů po vaší střeše při daném převýšení h.<br>" +
+    "• <span style='color:#1f3fff'><b>Modrá přímka</b></span> – jak velká síla táhne 1 kg vody dolů po vaší střeše při daném převýšení <i>h</i>.<br>" +
     "• <span style='color:#008800'><b>Zelená čára</b></span> – síla potřebná, aby voda opravdu stekla (listy ji drží). Pod ní voda zůstává na střeše a zatéká.<br>" +
     "• <span style='color:#8e44ad'><b>Fialová čára</b></span> – největší převýšení, kdy plachta ještě zakryje celý chráněný prostor. Vpravo od ní je střecha moc krátká.<br>" +
     "• <span style='color:#e07000'><b>Oranžový bod</b></span> – vaše střecha.<br><br>" +
-    "Síla a převýšení jsou <b>přímo úměrné</b>: graf je přímka z počátku – když h zvětšíme 2×, síla se 2× zvětší. " +
+    "Síla a převýšení jsou <b>přímo úměrné</b>: graf je přímka z počátku – když <i>h</i> zvětšíme 2×, síla se 2× zvětší. " +
     "Přístřešek je v suchu, když je bod <b>nad zelenou čarou</b> a zároveň <b>vlevo od fialové</b>." +
     "</div>")
 
@@ -189,12 +189,12 @@ def update_geometry(sx):
 # ===== TEXTY =====
 def update_info():
     s = "<b>" + cfg['nazev'] + " – zadání</b><br>"
-    s += "Délka střešní plachty z palmových listů: <b>l = " + f2(cfg['l']) + " m</b><br>"
-    s += "Chráněný prostor (rohož se zásobami a vysílačkou) je široký <b>d = " + f2(cfg['d']) + " m</b> – plachta ho musí celý zakrýt<br>"
-    s += "Předpověď: " + cfg['dest'] + " a silný vítr. Voda z listů steče, jen když je <b>h : l ≥ " + f2(cfg['min_pomer']) + "</b><br>"
-    s += "Nízký okraj střechy je ve výšce 1 m, vysoký okraj o h výš."
+    s += "Délka střešní plachty z palmových listů: <b><i>l</i> = " + f2(cfg['l']) + " m</b><br>"
+    s += "Chráněný prostor (rohož se zásobami a vysílačkou) je široký <b><i>d</i> = " + f2(cfg['d']) + " m</b> – plachta ho musí celý zakrýt<br>"
+    s += "Předpověď: " + cfg['dest'] + " a silný vítr. Voda z listů steče, jen když je <b><i>h</i> : <i>l</i> ≥ " + f2(cfg['min_pomer']) + "</b><br>"
+    s += "Nízký okraj střechy je ve výšce 1 m, vysoký okraj o <i>h</i> výš."
     wt_info.text = s
-    wt_h.text = " převýšení h = " + f2(H) + " m"
+    wt_h.text = " převýšení <i>h</i> = " + f2(H) + " m"
     GRAF[0] = True
 
 def stav(msg, barva):
@@ -203,7 +203,7 @@ def stav(msg, barva):
 def zapis_pokus(vysl):
     global pokusy, log_text
     pokusy += 1
-    log_text = "Pokus " + str(pokusy) + ": h = " + f2(H) + " m, " + VYZTUHY[vyztuha] + " – " + vysl + "<br>" + log_text
+    log_text = "Pokus " + str(pokusy) + ": <i>h</i> = " + f2(H) + " m, " + VYZTUHY[vyztuha] + " – " + vysl + "<br>" + log_text
     wt_log.text = log_text
 
 def cas_zbyva():
@@ -234,10 +234,10 @@ def vykresli_graf(b):
     global gr, krivka, prah, hranice, bod, odemceno
     if gr is None:
         gr = graph(title="<b>Čím strmější střecha, tím větší síla táhne vodu dolů</b>",
-                   xtitle="převýšení střechy h [m]",
-                   ytitle="síla táhnoucí 1 kg vody po střeše F [N]",
+                   xtitle="převýšení střechy &nbsp; <i>h</i>/m",
+                   ytitle="síla táhnoucí 1 kg vody po střeše &nbsp; <i>F</i>/N",
                    width=760, height=380, xmin=0, xmax=H_MAX)
-        krivka = gcurve(color=color.blue, width=3, label="síla F = G · h : l")
+        krivka = gcurve(color=color.blue, width=3, label="síla <i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i>")
         prah = gcurve(color=vec(0, 0.6, 0), width=2, label="potřebná síla, aby voda stekla")
         hranice = gcurve(color=vec(0.56, 0.27, 0.68), width=2, label="hranice krytí (víc už plachta nezakryje)")
         bod = gdots(color=vec(1, 0.5, 0), radius=7, label="vaše střecha")
@@ -464,12 +464,12 @@ while True:
                 kapky[i].visible = False
             mode = 'done'
             if vysledek == 'ok':
-                stav("ÚSPĚCH! Rám vydržel vítr, voda stéká po střeše (h : l = " + f2(pomer()) + ") a zásoby zůstaly v suchu! Teď si můžete vykreslit graf.", "#007a00")
-                zapis_pokus("ÚSPĚCH (h : l = " + f2(pomer()) + ", krytí " + f2(kryti()) + " m)")
+                stav("ÚSPĚCH! Rám vydržel vítr, voda stéká po střeše (<i>h</i> : <i>l</i> = " + f2(pomer()) + ") a zásoby zůstaly v suchu! Teď si můžete vykreslit graf.", "#007a00")
+                zapis_pokus("ÚSPĚCH (<i>h</i> : <i>l</i> = " + f2(pomer()) + ", krytí " + f2(kryti()) + " m)")
                 btn_graf.disabled = False
             elif vysledek == 'kryti':
                 stav("Střecha je moc strmá – plachta zakryje vodorovně jen " + f2(kryti()) + " m, ale prostor je široký " + f2(cfg['d']) + " m. Na kraj zásob prší!", "#b06000")
                 zapis_pokus("málo zakryto (" + f2(kryti()) + " m)")
             else:
-                stav("Střecha je moc plochá (h : l = " + f2(pomer()) + ") – voda zůstává v listech a prosakuje dovnitř. Zásoby zmokly!", "#b06000")
-                zapis_pokus("zatéká (h : l = " + f2(pomer()) + ")")
+                stav("Střecha je moc plochá (<i>h</i> : <i>l</i> = " + f2(pomer()) + ") – voda zůstává v listech a prosakuje dovnitř. Zásoby zmokly!", "#b06000")
+                zapis_pokus("zatéká (<i>h</i> : <i>l</i> = " + f2(pomer()) + ")")

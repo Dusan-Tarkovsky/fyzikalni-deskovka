@@ -14,6 +14,8 @@ export interface PristresekVariant {
   minPomer: number;
   /** Weather forecast text. */
   dest: string;
+  /** Harder task: lengths given in centimetres, no hint; only one or two heights work. */
+  hard?: boolean;
 }
 
 export interface PristresekParams {
@@ -66,6 +68,12 @@ export const pristresek: StationDef<PristresekVariant, PristresekParams, Pristre
     { l: 3.5, d: 3.0, minPomer: 0.45, dest: "silný liják s nárazy" },
     { l: 2.8, d: 2.3, minPomer: 0.5, dest: "velmi silný liják" },
   ],
+  hard: [
+    { l: 3.2, d: 2.8, minPomer: 0.44, dest: "silný tropický liják", hard: true },
+    { l: 2.7, d: 2.3, minPomer: 0.5, dest: "velmi silný liják", hard: true },
+    { l: 3.6, d: 3.15, minPomer: 0.45, dest: "silný liják s nárazy", hard: true },
+    { l: 3.0, d: 2.5, minPomer: 0.52, dest: "průtrž mračen", hard: true },
+  ],
   defaultParams: () => ({ h: 0.6, brace: 0 }),
   parseParams(raw) {
     if (!isRecord(raw)) return null;
@@ -84,7 +92,7 @@ export const pristresek: StationDef<PristresekVariant, PristresekParams, Pristre
     return o("ok");
   },
   report(v, p, o): Report {
-    const head = `h = ${f2(p.h)} m, ${VYZTUHY[p.brace]}`;
+    const head = `<i>h</i> = ${f2(p.h)} m, ${VYZTUHY[p.brace]}`;
     switch (o.result) {
       case "vitr":
         return {
@@ -104,14 +112,14 @@ export const pristresek: StationDef<PristresekVariant, PristresekParams, Pristre
       case "odtok":
         return {
           tone: "warn",
-          status: `Střecha je moc plochá (h : l = ${f2(o.ratio)}) – voda zůstává v listech a prosakuje dovnitř. Zásoby zmokly!`,
-          log: `${head} – zatéká (h : l = ${f2(o.ratio)})`,
+          status: `Střecha je moc plochá (<i>h</i> : <i>l</i> = ${f2(o.ratio)}) – voda zůstává v listech a prosakuje dovnitř. Zásoby zmokly!`,
+          log: `${head} – zatéká (<i>h</i> : <i>l</i> = ${f2(o.ratio)})`,
         };
       case "ok":
         return {
           tone: "ok",
-          status: `ÚSPĚCH! Rám vydržel vítr, voda stéká po střeše (h : l = ${f2(o.ratio)}) a zásoby zůstaly v suchu! Teď si můžete vykreslit graf.`,
-          log: `${head} – ÚSPĚCH (h : l = ${f2(o.ratio)}, krytí ${f2(o.c)} m)`,
+          status: `ÚSPĚCH! Rám vydržel vítr, voda stéká po střeše (<i>h</i> : <i>l</i> = ${f2(o.ratio)}) a zásoby zůstaly v suchu! Teď si můžete vykreslit graf.`,
+          log: `${head} – ÚSPĚCH (<i>h</i> : <i>l</i> = ${f2(o.ratio)}, krytí ${f2(o.c)} m)`,
         };
     }
   },

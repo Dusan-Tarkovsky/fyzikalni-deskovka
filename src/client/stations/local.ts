@@ -8,6 +8,7 @@ export class LocalBackend implements StationBackend {
   private rec: StationRecord;
   private listeners = new Set<(ev: StationEvent) => void>();
   private settleTimer: number | null = null;
+  private createdAt = Date.now();
 
   constructor(
     private def: AnyStationDef,
@@ -18,8 +19,8 @@ export class LocalBackend implements StationBackend {
     open(this.rec, Date.now(), true);
   }
 
-  timeLimitMs(): number {
-    return this.limitMs;
+  timeLeftMs(): number | null {
+    return this.limitMs ? Math.max(0, this.limitMs - (Date.now() - this.createdAt)) : null;
   }
 
   blocked(): string | null {

@@ -23,6 +23,7 @@ import {
 import { Arrow, PAL, alignBetween, at, ball, box, crate, cyl, label, mat, pebbles, rng } from "../render/kit";
 import { button, note } from "../ui/controls";
 import { h } from "../ui/dom";
+import { q, taskHtml } from "../ui/task";
 import { Timeline } from "./anim";
 import type { StationClient } from "./types";
 
@@ -400,11 +401,18 @@ export const stavbaClient: StationClient<StavbaVariant, StavbaParams, StavbaOutc
       camera: { position: [-1.0, 2.4, 6.4], target: [0.05, 1.25, 0], fov: 45, minDistance: 3.5, maxDistance: 12 },
       controls,
       info: () =>
-        `Máte nejvýše <b>${v.spejle} špejlí</b>. Spoje jsou <b>kloubové</b> – tyče se v nich mohou otáčet.<br>` +
-        `Hnědé body jsou kolíky v zemi, bílé body jsou volné uzly. Špejle spojí jen dva sousední body, i šikmo.<br>` +
-        `<b>Jak postavit střechu:</b> spojte špejlí sousední body ve 3. nebo 4. řadě, vodorovně nebo šikmo – na tyto špejle se položí střecha.<br>` +
-        `Střecha musí zakrýt zásoby: celý pruh <b>${f2(2 * v.kryti)} m</b> uprostřed.<br>` +
-        `Test: na střechu položíme zátěž, pak foukne vichřice a 10 s prší.`,
+        taskHtml({
+          story: "Blíží se vichřice a liják. Ze špejlí postavte přístřešek, pod kterým zásoby zůstanou v suchu.",
+          given: [
+            { label: "počet špejlí", value: `nejvýše ${v.spejle}` },
+            { label: "spoje", value: "kloubové (tyče se v nich otáčejí)" },
+            { label: "šířka pruhu se zásobami", value: q("d", f2(2 * v.kryti), "m") },
+          ],
+          goal: "Postavte konstrukci, která unese zátěž na střeše, vydrží vichřici a 10&nbsp;s deště a střecha zakryje celý pruh se zásobami.",
+          hint:
+            "Hnědé body jsou kolíky v zemi, bílé body volné uzly. Špejle spojí jen dva sousední body, i šikmo. " +
+            "Střechu tvoří špejle mezi body ve 3. nebo 4. řadě.",
+        }),
       setParams(np) {
         p = np;
         updateCounter();

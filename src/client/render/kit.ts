@@ -537,21 +537,27 @@ export interface LabelOptions {
   bold?: boolean;
 }
 
-/** Camera-facing text sprite. Supports one level of subscript via "_{…}" (e.g. "F_{g}"). */
+/**
+ * Camera-facing text sprite. Supports one level of upright subscript via "_{…}" and italic runs via "*…*", so a
+ * quantity symbol follows ČSN EN ISO 80000-1: "*F*_{g}" → italic F with an upright subscript g.
+ */
 export function label(text: string, o: LabelOptions = {}): Sprite {
   const px = 64;
-  const font = `${o.bold === false ? "" : "600 "}${px}px "Exo 2", system-ui, sans-serif`;
-  const subFont = `${o.bold === false ? "" : "600 "}${Math.round(px * 0.65)}px "Exo 2", system-ui, sans-serif`;
-  const runs: { t: string; sub: boolean }[] = [];
-  text.replace(/_\{([^}]*)\}|([^_]+|_)/g, (_m, sub: string | undefined, plain: string | undefined) => {
-    runs.push(sub !== undefined ? { t: sub, sub: true } : { t: plain ?? "", sub: false });
+  const weight = o.bold === false ? "" : "600 ";
+  const fontOf = (r: { sub: boolean; it: boolean }) =>
+    `${r.it ? "italic " : ""}${weight}${r.sub ? Math.round(px * 0.65) : px}px "Exo 2", system-ui, sans-serif`;
+  const runs: { t: string; sub: boolean; it: boolean }[] = [];
+  text.replace(/_\{([^}]*)\}|\*([^*]*)\*|([^_*]+|[_*])/g, (_m, sub: string | undefined, it: string | undefined, plain: string | undefined) => {
+    if (sub !== undefined) runs.push({ t: sub, sub: true, it: false });
+    else if (it !== undefined) runs.push({ t: it, sub: false, it: true });
+    else runs.push({ t: plain ?? "", sub: false, it: false });
     return "";
   });
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
   let w = 0;
   for (const r of runs) {
-    ctx.font = r.sub ? subFont : font;
+    ctx.font = fontOf(r);
     w += ctx.measureText(r.t).width;
   }
   const pad = o.background === null ? 4 : 18;
@@ -568,7 +574,7 @@ export function label(text: string, o: LabelOptions = {}): Sprite {
   ctx.textBaseline = "middle";
   let x = pad;
   for (const r of runs) {
-    ctx.font = r.sub ? subFont : font;
+    ctx.font = fontOf(r);
     ctx.fillText(r.t, x, canvas.height / 2 + (r.sub ? px * 0.22 : 0));
     x += ctx.measureText(r.t).width;
   }

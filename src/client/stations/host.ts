@@ -1,9 +1,9 @@
-// Station host: one station standing on the island. It keeps the StationView in sync with the group all the time
-// (so walkers see the lever move when a teammate works on it) and, when the player opens the station, shows the
-// task panel with action buttons, status, attempt log, timer, and the graph + notes drawer (unlocked after success).
+// Station host: one station standing on the island, showing the player's own task there (every member of a group has
+// a task of their own). When the player opens the station it shows the task panel with action buttons, status, the
+// team's progress, attempt log, the escape time left, and the graph + notes drawer (unlocked after success).
 // State comes from a StationBackend: the room connection, or a local one for offline preview.
-import type { StationStateView, Notice, AttemptView } from "../../shared/room";
-import type { Outcome, Tone } from "../../shared/stations/types";
+import type { StationStateView, Notice, AttemptView, Level } from "../../shared/room";
+import { variantOf, type Outcome, type Tone } from "../../shared/stations/types";
 import { mmss } from "../../shared/format";
 import type { Stage } from "../render/stage";
 import type { World } from "../render/world";
@@ -19,10 +19,12 @@ export type StationEvent =
 export interface StationBackend {
   /** Id of this client (to skip echoes of own parameter edits); null for spectators. */
   readonly me: string | null;
-  /** Per-station time limit in ms (0 = none). */
-  timeLimitMs(): number;
+  /** Time left for the group's escape from the island (null: no limit). */
+  timeLeftMs(): number | null;
   /** Why editing is impossible right now (room paused, spectator…), or null. */
   blocked(): string | null;
+  /** The team at this station: each member and whether their own task here is solved (omit offline). */
+  team?(): { name: string; solved: boolean; me: boolean }[];
   subscribe(fn: (ev: StationEvent) => void): () => void;
   setParams(params: unknown): void;
   attempt(): void;
@@ -34,6 +36,8 @@ export interface StationHostOptions {
   world: World;
   client: StationClient;
   variantIndex: number;
+  /** Difficulty of the player's tasks (default classic). */
+  level?: Level;
   backend: StationBackend;
   /** Header extras: group name etc. */
   subtitle: string;
@@ -54,13 +58,14 @@ export class StationHost {
   private statusEl = h("div", { class: "status" });
   private logEl = h("ol", { class: "log" });
   private timerEl = h("div", { class: "timer" });
+  private teamEl = h("div", { class: "team-status hidden" });
+  private variant: unknown;
   private solvedEl = h("div", { class: "solved-badge", text: "Vyřešeno ✓" });
   private actionBtn: HTMLButtonElement;
   private resetBtn: HTMLButtonElement;
   private drawerBtn: HTMLButtonElement;
   private drawer: HTMLElement;
   private graphHost = h("div", { class: "graph-host" });
-  private timerBase = { elapsedMs: 0, running: false, at: performance.now() };
   private unsub: () => void;
   private tick: number;
   private sendTimer: number | null = null;
@@ -70,7 +75,9 @@ export class StationHost {
   constructor(private o: StationHostOptions) {
     const { client, stage, variantIndex, world } = o;
     const def = client.def;
-    const variant = def.variants[variantIndex];
+    const level = o.level ?? "normal";
+    const variant = variantOf(def, level, variantIndex);
+    this.variant = variant;
     this.params = def.defaultParams(variant);
     this.view = client.create({
       variant,
@@ -105,12 +112,13 @@ export class StationHost {
       h(
         "section",
         { class: "task" },
-        h("h3", { text: `Skupina ${variantIndex + 1} – zadání` }),
+        h("h3", null, `Tvoje zadání ${variantIndex + 1}`, level === "hard" ? h("span", { class: "level-tag", text: "🔥 těžší" }) : null),
         h("div", { class: "task-text", html: this.view.info() }),
       ),
       h("section", { class: "controls" }, this.view.controls),
       h("div", { class: "actions" }, this.actionBtn, this.resetBtn),
       this.statusEl,
+      this.teamEl,
       h("section", { class: "log-wrap" }, h("h4", { text: "Záznam pokusů" }), this.logEl),
       h("div", { class: "panel-foot" }, this.drawerBtn),
     );
@@ -186,7 +194,6 @@ export class StationHost {
     const { state, cause } = ev;
     const prev = this.state;
     this.state = state;
-    this.timerBase = { elapsedMs: state.timer.elapsedMs, running: state.timer.running, at: performance.now() };
     const mine = ev.by !== null && ev.by === this.o.backend.me;
     if (cause === "attempt" && state.last) {
       this.params = state.last.params;
@@ -240,7 +247,7 @@ export class StationHost {
   private localEdit(p: unknown): void {
     if (this.isLocked()) return;
     const def = this.o.client.def;
-    const parsed = def.parseParams(p, def.variants[this.o.variantIndex]);
+    const parsed = def.parseParams(p, this.variant);
     if (parsed === null) return;
     if (this.state?.phase === "done") {
       this.state = { ...this.state, phase: "idle" };
@@ -271,13 +278,6 @@ export class StationHost {
 
   // ----- presentation -----
 
-  private remainingMs(): number | null {
-    const limit = this.o.backend.timeLimitMs();
-    if (!limit) return null;
-    const b = this.timerBase;
-    const elapsed = b.elapsedMs + (b.running ? performance.now() - b.at : 0);
-    return limit - elapsed;
-  }
 
   private isLocked(): boolean {
     if (!this.active || this.playing) return true;
@@ -287,13 +287,13 @@ export class StationHost {
   }
 
   private refresh(): void {
-    const left = this.remainingMs();
+    const left = this.o.backend.timeLeftMs();
     const timeOver = left !== null && left <= 0 && !this.state?.solved;
-    if (this.state?.solved && !this.playing) setChildren(this.timerEl, "Vyřešeno za ", h("b", { text: mmss(this.timerBase.elapsedMs) }));
-    else if (left === null) this.timerEl.textContent = "";
-    else if (timeOver) setChildren(this.timerEl, h("b", { class: "tone-bad", text: "Čas vypršel!" }));
-    else setChildren(this.timerEl, "Zbývající čas: ", h("b", { text: mmss(left) }));
-    this.timerEl.classList.toggle("urgent", left !== null && left > 0 && left < 60_000);
+    if (left === null) this.timerEl.textContent = "";
+    else if (left <= 0) setChildren(this.timerEl, h("b", { class: "tone-bad", text: "⏰ Čas vypršel!" }));
+    else setChildren(this.timerEl, "⏳ Na útěk zbývá ", h("b", { text: mmss(left) }));
+    this.timerEl.classList.toggle("urgent", left !== null && left > 0 && left < 3 * 60_000);
+    this.renderTeam();
     const locked = this.isLocked();
     this.view.setLocked(locked);
     const blocked = this.o.backend.blocked();
@@ -307,6 +307,24 @@ export class StationHost {
     this.drawerBtn.disabled = !solved;
     this.drawerBtn.title = solved ? "" : "Odemkne se po úspěšném vyřešení";
     if (!this.drawer.classList.contains("hidden")) this.renderGraph();
+  }
+
+  /** Who in the team has solved their task here; the next station opens once everyone has. */
+  private renderTeam(): void {
+    const team = this.o.backend.team?.() ?? [];
+    const show = team.length > 1;
+    this.teamEl.classList.toggle("hidden", !show);
+    if (!show) return;
+    const mine = !!this.state?.solved && !this.playing;
+    const waiting = team.filter((m) => !m.solved && !m.me).map((m) => m.name);
+    const key = JSON.stringify([team, mine]);
+    if (this.teamEl.dataset.key === key) return;
+    this.teamEl.dataset.key = key;
+    setChildren(
+      this.teamEl,
+      h("div", { class: "team-row" }, h("b", { text: "Tým: " }), ...team.map((m) => h("span", { class: `team-chip ${m.solved ? "ok" : ""}`, text: `${m.solved ? "✓" : "…"} ${m.me ? "ty" : m.name}` }))),
+      mine && waiting.length ? h("small", { text: `Máš hotovo! Ještě chybí: ${waiting.join(", ")}. Pomozte si – dál půjdete, až to vyřeší celý tým.` }) : null,
+    );
   }
 
   private lastGraphKey = "";

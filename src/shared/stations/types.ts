@@ -30,8 +30,10 @@ export interface StationDef<V = unknown, P = unknown, O extends Outcome = Outcom
   title: string;
   /** One-line story teaser shown on the island map. */
   teaser: string;
-  /** Per-group task data ("Skupina 1".."Skupina 4"); a group with variant index i uses variants[i]. */
+  /** Classic task data, "zadání 1".."4": every member of a group gets a different one (variant index i → variants[i]). */
   variants: readonly V[];
+  /** The harder task set for students who pick the harder difficulty (same length as `variants`). */
+  hard: readonly V[];
   defaultParams(v: V): P;
   /** Strict validation of untrusted input: the normalised params, or null when anything is off. */
   parseParams(raw: unknown, v: V): P | null;
@@ -43,3 +45,9 @@ export interface StationDef<V = unknown, P = unknown, O extends Outcome = Outcom
 
 /** Erased form used by the registry, server and framework. */
 export type AnyStationDef = StationDef<any, any, Outcome>;
+
+/** Task data of variant `index` at the given difficulty. */
+export function variantOf<V>(def: Pick<StationDef<V, any, any>, "variants" | "hard">, level: "normal" | "hard", index: number): V {
+  const set = level === "hard" ? def.hard : def.variants;
+  return set[Math.min(set.length - 1, Math.max(0, index))];
+}

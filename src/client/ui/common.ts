@@ -49,7 +49,7 @@ export interface RouteStation {
   title: string;
 }
 
-export function routeStations(s: Pick<RoomSettings, "station3">): RouteStation[] {
+export function routeStations(s: Pick<RoomSettings, "route">): RouteStation[] {
   return routeOf(s).map((id) => {
     const d = stationDef(id);
     return { id, number: d.number, title: d.title };

@@ -18,12 +18,14 @@ import { Arrow, PAL, at, barrel, box, bush, label, pebbles, person, rock } from 
 import { BEACH_BERM, SITE_SHAPES } from "../render/world";
 import { slider } from "../ui/controls";
 import { h } from "../ui/dom";
+import { nu, q, taskHtml } from "../ui/task";
 import { GC, sample } from "../ui/graph";
 import { Timeline } from "./anim";
 import type { StationClient } from "./types";
 
 const R = 0.3; // barrel radius
-const SK = 0.0012; // force arrow scale [m per N]
+const SK = 0.0012; // weight arrow scale (m per N)
+const F_ARROW = 0.55; // length of the pushing-force arrow (m)
 const S_START = -0.6; // barrel start on the sand, before the ramp foot
 const SHORE = -7.5; // island shoreline under the site; the global sea and the sea floor start here
 const DEPTH = 16; // z extent of the surf zone
@@ -57,7 +59,7 @@ export const barelyClient: StationClient<BarelyVariant, BarelyParams, BarelyOutc
   runningStatus: (o) => (o.result === "voda" ? "Pokládáte rampu…" : "Tlačíme barel nahoru…"),
   graphText: `<h4>Jak číst graf</h4>
 <ul>
-<li><b style="color:${GC.blue}">Modrá křivka</b> – jakou silou musíte barel tlačit při dané délce rampy l.</li>
+<li><b style="color:${GC.blue}">Modrá křivka</b> – jakou silou musíte barel tlačit při dané délce rampy <i>l</i>.</li>
 <li><b style="color:${GC.green}">Zelená čára</b> – největší síla vašeho týmu. Nad ní barel neutlačíte.</li>
 <li><b style="color:${GC.purple}">Fialová čára</b> – nejdelší rampa, která se vejde na pláž. Vpravo od ní by konec rampy byl v moři.</li>
 <li><b style="color:${GC.orange}">Oranžový bod</b> – vaše rampa.</li>
@@ -67,21 +69,21 @@ Barel dostanete nahoru, když je bod <b>pod zelenou čarou</b> a zároveň <b>vl
   theory: `<h3>Zápis do sešitu: Nakloněná rovina</h3>
 <h4>1. Co je nakloněná rovina</h4>
 <p>Nakloněná rovina je rovná plocha skloněná vůči vodorovné rovině – rampa, cesta do kopce, schody, klín, šroub.<br>
-l … délka nakloněné roviny &nbsp; h … výška, do které těleso dostaneme</p>
+<i>l</i> … délka nakloněné roviny &nbsp; <i>h</i> … výška, do které těleso dostaneme</p>
 <h4>2. Síla potřebná k tlačení tělesa nahoru</h4>
-<p>Zvednout těleso svisle nahoru vyžaduje sílu rovnou celé tíze F<sub>g</sub> = m · g. Po nakloněné rovině stačí síla menší:</p>
-<p class="formula"><b>F = F<sub>g</sub> · h : l</b></p>
+<p>Zvednout těleso svisle nahoru vyžaduje sílu stejně velkou jako tíhová síla <i>F</i><sub>g</sub> = <i>m</i> · <i>g</i>. Po nakloněné rovině stačí síla menší:</p>
+<p class="formula"><b><i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i></b></p>
 <p>→ Čím <b>delší</b> rampa do stejné výšky, tím <b>menší</b> síla stačí.<br>
-→ Síla a délka rampy jsou <b>nepřímo úměrné</b>: když l zvětšíme 2×, potřebná síla se 2× zmenší.</p>
+→ Síla a délka rampy jsou <b>nepřímo úměrné</b>: když <i>l</i> zvětšíme 2×, potřebná síla se 2× zmenší.</p>
 <h4>3. Zlaté pravidlo mechaniky</h4>
-<p>Co ušetříme na síle, musíme přidat na dráze: <b>F · l = F<sub>g</sub> · h</b>.<br>
+<p>Co ušetříme na síle, musíme přidat na dráze: <b><i>F</i> · <i>l</i> = <i>F</i><sub>g</sub> · <i>h</i></b>.<br>
 Po dlouhé rampě tlačíme menší silou, ale musíme ujít delší cestu.</p>
 <h4>4. Kde se nakloněná rovina používá</h4>
 <p>Nájezdové rampy pro vozíky a auta, serpentiny na horských silnicích, schody, klín, sekera, šroub – závit šroubu je nakloněná rovina navinutá kolem válce.</p>
 <h4>5. Řešený příklad</h4>
-<p>Barel 100 kg → F<sub>g</sub> = m · g = 100 · 10 = 1000 N. Musíme ho dostat do výšky h = 1 m. Tým zvládne tlačit silou 250 N.<br>
-Potřebujeme: F<sub>g</sub> · h : l ≤ 250 → l ≥ 1000 · 1 : 250 = <b>4 m</b>.<br>
-Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to tým zvládne.</p>`,
+<p>Barel <i>m</i> = 100&nbsp;kg → <i>F</i><sub>g</sub> = <i>m</i> · <i>g</i> = 100&nbsp;kg · 10&nbsp;N/kg = 1&nbsp;000&nbsp;N. Musíme ho dostat do výšky <i>h</i> = 1&nbsp;m. Tým zvládne tlačit silou 250&nbsp;N.<br>
+Potřebujeme: <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i> ≤ 250&nbsp;N → <i>l</i> ≥ 1&nbsp;000&nbsp;N · 1&nbsp;m : 250&nbsp;N = <b>4&nbsp;m</b>.<br>
+Na rampě dlouhé 5&nbsp;m je potřeba síla <i>F</i> = 1&nbsp;000&nbsp;N · 1&nbsp;m : 5&nbsp;m = <b>200&nbsp;N</b> – to tým zvládne.</p>`,
 
   create(ctx) {
     const v = ctx.variant;
@@ -154,9 +156,11 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
     // Force arrows.
     const arrG = new Arrow(0xd91a1a, 0.035);
     const arrF = new Arrow(0x1ab31a, 0.035);
-    const labG = label("F_{g}", { size: 0.32, color: "#b30000" });
-    const labF = label("F", { size: 0.32, color: "#008000" });
+    const labG = label("*F*_{g}", { size: 0.32, color: "#b30000" });
+    const labF = label("*F*", { size: 0.32, color: "#008000" });
     scene.add(arrG, arrF, labG, labF);
+    // shown by the scene after solving instead (ui/station-scene.ts): hidden meanwhile (with the team pushing it and its arrows)
+    for (const o of [barrelG, ...people, arrG, arrF, labG, labF]) o.userData.storyItem = true;
 
     const tl = new Timeline();
 
@@ -193,7 +197,8 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
       labG.position.copy(mid).add(new Vector3(0.3, R + fg * 0.6, 0.6));
       const c = run();
       const u = s > p.L ? new Vector3(1, 0, 0) : new Vector3(c / p.L, H / p.L, 0);
-      const fl = barelyForce(v, p.L) * SK;
+      // Fixed length: the arrow only shows the direction of the push, it must not give the needed force away.
+      const fl = F_ARROW;
       const start = mid.clone().addScaledVector(u, -(R + 0.05 + fl));
       arrF.set(start.clone().add(new Vector3(0, 0, 0.6)), u.clone().multiplyScalar(fl));
       labF.position.copy(start).add(new Vector3(0, 0.35, 0.6));
@@ -214,7 +219,7 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
       max: BARELY.L_MAX,
       step: BARELY.L_STEP,
       value: p.L,
-      format: (L) => `délka rampy l = ${f2(L)} m &nbsp; → potřebná síla F = <b>${f0(barelyForce(v, L))} N</b>`,
+      format: (L) => `délka rampy &nbsp; <i>l</i> = <b>${f2(L)}&nbsp;m</b>`,
       onInput: (L) => ctx.setParams({ L }),
     });
     const controls = h("div", { class: "ctl-group" }, slL.el);
@@ -226,10 +231,23 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
       camera: { position: [-3.3, 3.0, 14.6], target: [-3.1, 1.2, 0], fov: 45, minDistance: 5, maxDistance: 22 },
       controls,
       info: () =>
-        `Hmotnost barelu s pitnou vodou: <b>${f0(v.m)} kg</b>, g = 10 N/kg<br>` +
-        `Výška skály, kam barel musí: <b>h = ${f2(H)} m</b><br>` +
-        `Největší síla, kterou tým barel utlačí: <b>${f0(v.fmax)} N</b><br>` +
-        `Místo na pláži mezi skálou a mořem: rampa smí být dlouhá nejvýše <b>${f2(v.lmax)} m</b> – delší by skončila v příboji.`,
+        taskHtml({
+          story: "Stoupá příliv a barel s pitnou vodou je potřeba dostat na skálu. Zvednout ho přímo nahoru tým nezvládne, proto si z plechů křídla postaví rampu.",
+          given: [
+            ...(v.voda
+              ? [
+                  { label: "prázdný barel", value: q("m", f0(v.m - v.voda), "kg", "0") },
+                  { label: "voda v barelu", value: q("V", f0(v.voda), "l") },
+                  { label: "hustota vody", value: q("ρ", "1000", "kg/m³") },
+                ]
+              : [{ label: "hmotnost barelu s vodou", value: q("m", f0(v.m), "kg") }]),
+            { label: "tíhové zrychlení", value: q("g", "10", "N/kg") },
+            { label: "výška skály", value: q("h", f2(H), "m") },
+            { label: "největší síla týmu", value: q("F", f0(v.fmax), "N", "max") },
+            { label: "nejdelší rampa, která se vejde na pláž", value: q("l", f2(v.lmax), "m", "max") },
+          ],
+          goal: `Zvolte délku rampy tak, aby tým barel dotlačil na skálu. Rampa delší než ${nu(f2(v.lmax), "m")} by skončila v příboji.`,
+        }),
       setParams(np) {
         p = np;
         slL.set(p.L);
@@ -293,13 +311,13 @@ Na rampě dlouhé 5 m je potřeba síla F = 1000 · 1 : 5 = <b>200 N</b> – to 
         const Fg = barelyWeight(v);
         return {
           title: "<b>Čím delší rampa, tím menší síla stačí</b>",
-          xtitle: "délka rampy l [m]",
-          ytitle: "potřebná síla F [N]",
+          xtitle: "délka rampy &nbsp; <i>l</i>/m",
+          ytitle: "potřebná síla &nbsp; <i>F</i>/N",
           xmin: 0,
           xmax: BARELY.L_MAX,
           ymin: 0,
           series: [
-            { kind: "line", color: GC.blue, width: 3, label: "potřebná síla F = Fg · h : l", points: sample((x) => barelyForce(v, x), H, BARELY.L_MAX, 0.1) },
+            { kind: "line", color: GC.blue, width: 3, label: "potřebná síla <i>F</i> = <i>F</i><sub>g</sub> · <i>h</i> : <i>l</i>", points: sample((x) => barelyForce(v, x), H, BARELY.L_MAX, 0.1) },
             { kind: "line", color: GC.green, label: "největší síla vašeho týmu", points: [[0, v.fmax], [BARELY.L_MAX, v.fmax]] },
             { kind: "line", color: GC.purple, label: "nejdelší rampa, která se vejde na pláž", points: [[v.lmax, 0], [v.lmax, Fg]] },
             { kind: "dots", color: GC.orange, radius: 7, label: "vaše rampa", points: [[gp.L, barelyForce(v, gp.L)]] },

@@ -1,6 +1,7 @@
 Web VPython 3.2
 # Trosečníci mechaniky – Stanoviště 4: Kladky a kladkostroje
-# Tým musí vytáhnout bednu z rokle do výšky h = 3 m.
+# Nouzová bedna vypadla z letadla na dno rokle mezi dvěma kopci.
+# Tým ji musí vytáhnout z rokle do výšky h = 3 m.
 # Kladkostroj s n nosnými lany: F = m · g / n   (ideální, bez tření)
 # Něco za něco: tým musí přitáhnout lano délky s = n · h.
 # Úspěch: F <= síla týmu  A ZÁROVEŇ  n · h <= délka volného lana.
@@ -22,7 +23,7 @@ GRAF_TEXT = (
     "• Na vodorovné ose je počet nosných lan <b>n</b>, na svislé ose potřebná tažná síla <b>F</b> v kilonewtonech, 1 kN = 1000 N.<br>" +
     "• Modré body ukazují sílu pro 1, 2, 3 … nosných lan. Křivka mezi nimi je <b>hyperbola</b> – síla a počet lan jsou <b>nepřímo úměrné</b>: dvakrát víc lan = poloviční síla.<br>" +
     "• Zelená čára je síla vašeho týmu. Body <b>pod</b> zelenou čarou tým utáhne.<br>" +
-    "• Fialová svislá čára ukazuje, kolik nosných lan nejvýše dovolí délka vašeho lana: s = n · h. Vpravo od ní lano nestačí.<br>" +
+    "• Fialová svislá čára ukazuje, kolik nosných lan nejvýše dovolí délka vašeho lana: <i>s</i> = <i>n</i> · <i>h</i>. Vpravo od ní lano nestačí.<br>" +
     "• Oranžový bod je vaše aktuální nastavení. Vyhovuje jen pásmo pod zelenou čarou a vlevo od fialové." +
     "</div>")
 
@@ -30,23 +31,23 @@ TEORIE = (
     "<div style='display:block; box-sizing:border-box; width:760px; white-space:normal; background:#fffdf3; border-left:5px solid #c0392b; padding:12px 18px; font-family:Georgia, serif; line-height:1.5'>" +
     "<h3 style='margin:0 0 6px 0; color:#c0392b'>Zápis do sešitu: Kladky a kladkostroje</h3>" +
     "<b>1. Pevná kladka</b><br>" +
-    "Je upevněná na místě a otáčí se kolem pevné osy. <b>Mění jen směr síly</b>, velikost ne: F = F<sub>g</sub>.<br>" +
+    "Je upevněná na místě a otáčí se kolem pevné osy. <b>Mění jen směr síly</b>, velikost ne: <i>F</i> = <i>F</i><sub>g</sub>.<br>" +
     "Výhoda: můžeme táhnout dolů a pomáhat si vlastní vahou.<br><br>" +
     "<b>2. Volná kladka</b><br>" +
-    "Pohybuje se spolu s břemenem. Břemeno visí na <b>dvou</b> lanech, každé nese polovinu: F = F<sub>g</sub> : 2.<br><br>" +
+    "Pohybuje se spolu s břemenem. Břemeno visí na <b>dvou</b> lanech, každé nese polovinu: <i>F</i> = <i>F</i><sub>g</sub> : 2.<br><br>" +
     "<b>3. Kladkostroj</b><br>" +
     "Spojení pevných a volných kladek. Je-li břemeno zavěšeno na <b>n nosných lanech</b>, potřebujeme sílu<br>" +
-    "<div style='text-align:center; font-size:1.25em; margin:6px 0'><b>F = F<sub>g</sub> : n = m · g : n</b></div>" +
+    "<div style='text-align:center; font-size:1.25em; margin:6px 0'><b><i>F</i> = <i>F</i><sub>g</sub> : <i>n</i> = <i>m</i> · <i>g</i> : <i>n</i></b></div>" +
     "Nosná lana počítáme jen ta, která vedou k volným kladkám nebo k břemenu – ne konec, za který táhneme.<br><br>" +
     "<b>4. Něco za něco</b><br>" +
-    "Kladkostroj ušetří sílu, ale ne práci. Když zvedneme břemeno o výšku h, musíme přitáhnout lano délky<br>" +
-    "<div style='text-align:center; font-size:1.25em; margin:6px 0'><b>s = n · h</b></div>" +
-    "Síla je n-krát menší, dráha n-krát delší. Práce W = F · s zůstává stejná jako bez kladek: W = F<sub>g</sub> · h.<br><br>" +
+    "Kladkostroj ušetří sílu, ale ne práci. Když zvedneme břemeno o výšku <i>h</i>, musíme přitáhnout lano délky<br>" +
+    "<div style='text-align:center; font-size:1.25em; margin:6px 0'><b><i>s</i> = <i>n</i> · <i>h</i></b></div>" +
+    "Síla je <i>n</i>-krát menší, dráha <i>n</i>-krát delší. Práce <i>W</i> = <i>F</i> · <i>s</i> zůstává stejná jako bez kladek: <i>W</i> = <i>F</i><sub>g</sub> · <i>h</i>.<br><br>" +
     "<b>5. Příklad</b><br>" +
-    "Bedna m = 150 kg, g = 10 N/kg, F<sub>g</sub> = 1500 N, h = 3 m, kladkostroj se 4 nosnými lany:<br>" +
-    "F = 1500 N : 4 = <b>375 N</b>, &nbsp; s = 4 · 3 m = <b>12 m</b> lana, &nbsp; W = 375 N · 12 m = 4500 J = 1500 N · 3 m.<br><br>" +
+    "Bedna <i>m</i> = 150 kg, <i>g</i> = 10 N/kg, <i>F</i><sub>g</sub> = 1500 N, <i>h</i> = 3 m, kladkostroj se 4 nosnými lany:<br>" +
+    "<i>F</i> = 1500 N : 4 = <b>375 N</b>, &nbsp; <i>s</i> = 4 · 3 m = <b>12 m</b> lana, &nbsp; <i>W</i> = 375 N · 12 m = 4500 J = 1500 N · 3 m.<br><br>" +
     "<b>6. Ve skutečnosti</b><br>" +
-    "Kladky mají tření a lano i kladky něco váží, proto je skutečná síla o něco <b>větší</b> než F<sub>g</sub> : n.<br>" +
+    "Kladky mají tření a lano i kladky něco váží, proto je skutečná síla o něco <b>větší</b> než <i>F</i><sub>g</sub> : <i>n</i>.<br>" +
     "Kladkostroje najdeme u jeřábů, na lodích, v horolezectví nebo v tělocvičnách u posilovacích strojů." +
     "</div>")
 
@@ -109,6 +110,9 @@ box(pos=vec(-3.6, 1.5, 0), size=vec(4.4, 3.0, 4), color=SKALA)
 box(pos=vec(4.2, 1.5, 0), size=vec(5.6, 3.0, 4), color=SKALA)
 box(pos=vec(-3.6, 3.05, 0), size=vec(4.4, 0.1, 4), color=vec(0.35, 0.6, 0.3))
 box(pos=vec(4.2, 3.05, 0), size=vec(5.6, 0.1, 4), color=vec(0.35, 0.6, 0.3))
+# dva kopce za okraji rokle
+ellipsoid(pos=vec(-5.6, 3.1, -2.6), size=vec(6.0, 4.4, 3.4), color=vec(0.31, 0.57, 0.22))
+ellipsoid(pos=vec(6.2, 3.1, -2.6), size=vec(6.6, 4.4, 3.4), color=vec(0.31, 0.57, 0.22))
 for k in range(14):
     sphere(pos=vec(-1.4 - 0.1 * random(), 0.2 * k + 0.1, -1.8 + 3.6 * random()), radius=0.15 + 0.1 * random(), color=SKALA2)
     sphere(pos=vec(1.4 + 0.1 * random(), 0.2 * k + 0.1, -1.8 + 3.6 * random()), radius=0.15 + 0.1 * random(), color=SKALA2)
@@ -132,10 +136,11 @@ cylinder(pos=vec(TYM_X + 0.55, 3.1, 0), axis=vec(0, 0.9, 0), radius=0.16, color=
 sphere(pos=vec(TYM_X + 0.55, 4.18, 0), radius=0.15, color=vec(0.95, 0.8, 0.65))
 klubko = cylinder(pos=vec(TYM_X + 1.0, 3.1, 0.6), axis=vec(0, 0.02, 0), radius=0.25, color=vec(0.85, 0.75, 0.5))
 
-# bedna
+# nouzová bedna z letadla (červená s bílým křížem)
 BEDNA_Y0 = 0.35
-bedna = box(pos=vec(0, BEDNA_Y0, 0), size=vec(1.4, 0.7, 0.9), color=vec(0.6, 0.4, 0.2))
-pruh1 = box(pos=vec(0, BEDNA_Y0, 0.46), size=vec(1.42, 0.08, 0.02), color=vec(0.35, 0.22, 0.1))
+bedna = box(pos=vec(0, BEDNA_Y0, 0), size=vec(1.4, 0.7, 0.9), color=vec(0.78, 0.27, 0.18))
+pruh1 = box(pos=vec(0, BEDNA_Y0, 0.46), size=vec(0.42, 0.13, 0.02), color=color.white)
+pruh2 = box(pos=vec(0, BEDNA_Y0, 0.461), size=vec(0.13, 0.42, 0.02), color=color.white)
 
 # šipky sil
 sip_g = arrow(pos=vec(-1.0, BEDNA_Y0, 0.5), axis=vec(0, -1, 0), shaftwidth=0.08, color=color.red)
@@ -216,7 +221,7 @@ def postav_kladkostroj():
     sip_g.pos = vec(0.95, bedna.pos.y + 0.3, 0.5)
     sip_g.axis = vec(0, -fg / 2500, 0)
     lbl_g.pos = sip_g.pos + vec(0.3, -fg / 5000, 0)
-    lbl_g.text = "F<sub>g</sub>"
+    lbl_g.text = "<i>F</i><sub>g</sub>"
     smer = norm(RUKA - zac)
     sip_f.pos = RUKA
     sip_f.axis = smer * (sila(n) / 1000)
@@ -226,18 +231,21 @@ def postav_kladkostroj():
 def nastav_bednu(y):
     bedna.pos.y = y
     pruh1.pos.y = y
+    pruh2.pos.y = y
 
 def nastav_bednu_x(x):
     bedna.pos.x = x
     pruh1.pos.x = x
+    pruh2.pos.x = x
 
 # ===== TEXTY =====
 def update_info():
     s = "<b>" + cfg['nazev'] + " – zadání</b><br>"
-    s += "Hmotnost bedny: <b>" + str(cfg['m']) + " kg</b>, &nbsp; g = " + str(cfg['g']) + " N/kg<br>"
+    s += "<i>Při havárii vypadla z letadla nouzová bedna a skončila na dně rokle mezi dvěma kopci.</i><br>"
+    s += "Hmotnost bedny: <b>" + str(cfg['m']) + " kg</b>, &nbsp; <i>g</i> = " + str(cfg['g']) + " N/kg<br>"
     s += "Největší síla, kterou tým udrží: <b>" + str(cfg['fmax']) + " N</b><br>"
     s += "Volné lano, které můžete přitáhnout: <b>" + str(cfg['lano']) + " m</b><br>"
-    s += "Bednu je třeba zvednout do výšky <b>h = " + f1(H) + " m</b> na římsu."
+    s += "Bednu je třeba vytáhnout ze dna rokle do výšky <b><i>h</i> = " + f1(H) + " m</b> na římsu."
     wt_info.text = s
     wt_p.text = "<b>" + str(pevne) + "</b>"
     wt_v.text = "<b>" + str(volne) + "</b>"
@@ -252,7 +260,7 @@ def stav(msg, barva):
 def zapis_pokus(vysl):
     global pokusy, log_text
     pokusy += 1
-    log_text = "Pokus " + str(pokusy) + ": " + str(pevne) + " pevné + " + str(volne) + " volné kladky, n = " + str(n) + " – " + vysl + "<br>" + log_text
+    log_text = "Pokus " + str(pokusy) + ": " + str(pevne) + " pevné + " + str(volne) + " volné kladky, <i>n</i> = " + str(n) + " – " + vysl + "<br>" + log_text
     wt_log.text = log_text
 
 def cas_zbyva():
@@ -388,9 +396,9 @@ def aktualizuj_graf():
     if not graf_vid[0]:
         return
     if g_obj[0] is None:
-        g_obj[0] = graph(title="Potřebná síla a počet nosných lan", xtitle="počet nosných lan n", ytitle="F [kN]",
+        g_obj[0] = graph(title="Potřebná síla a počet nosných lan", xtitle="počet nosných lan &nbsp; <i>n</i>", ytitle="potřebná síla &nbsp; <i>F</i>/kN",
                          width=760, height=330)
-        gc_krivka[0] = gcurve(graph=g_obj[0], color=vec(0.6, 0.75, 0.95), width=2, label="potřebná síla F = F<sub>g</sub> : n")
+        gc_krivka[0] = gcurve(graph=g_obj[0], color=vec(0.6, 0.75, 0.95), width=2, label="potřebná síla <i>F</i> = <i>F</i><sub>g</sub> : <i>n</i>")
         gd_body[0] = gdots(graph=g_obj[0], color=color.blue, radius=4, label="síla pro 1, 2, 3 … nosných lan")
         gc_tym[0] = gcurve(graph=g_obj[0], color=vec(0, 0.6, 0), width=3, label="největší síla vašeho týmu")
         gc_lano[0] = gcurve(graph=g_obj[0], color=vec(0.6, 0.2, 0.8), width=3, label="hranice lana – víc nosných lan už lano nedovolí")

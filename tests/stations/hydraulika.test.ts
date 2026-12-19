@@ -9,15 +9,15 @@ describe("hydraulika.parseParams", () => {
   it("accepts defaults and grid values", () => {
     expect(hydraulika.parseParams(hydraulika.defaultParams(v), v)).toEqual({ S1: 10, S2: 100 });
     expect(hydraulika.parseParams({ S1: 2, S2: 50 }, v)).toEqual({ S1: 2, S2: 50 });
-    expect(hydraulika.parseParams({ S1: 40, S2: 800 }, v)).toEqual({ S1: 40, S2: 800 });
+    expect(hydraulika.parseParams({ S1: 20, S2: 500 }, v)).toEqual({ S1: 20, S2: 500 });
   });
   it.each([
     [{ S1: 10.5, S2: 100 }],
     [{ S1: 10, S2: 105 }],
     [{ S1: 1, S2: 100 }],
-    [{ S1: 41, S2: 100 }],
+    [{ S1: 21, S2: 100 }],
     [{ S1: 10, S2: 40 }],
-    [{ S1: 10, S2: 810 }],
+    [{ S1: 10, S2: 510 }],
     [{ S1: "10", S2: 100 }],
     [{ S1: 10 }],
     [{ S1: Number.NaN, S2: 100 }],
@@ -30,8 +30,8 @@ describe("hydraulika.parseParams", () => {
   });
 });
 
-describe("hydraulika.evaluate feasible windows (S2/S1 in [m·g/maxSila, pumpnuti·h1/0,1])", () => {
-  it("pomer_max per group", () => {
+describe("hydraulika.evaluate feasible windows (S2/S1 in [m·g/maxSila, s1/potrebnyZdvih])", () => {
+  it("pomer_max per group (same windows as the pumping version)", () => {
     expect(V.map((v) => hydraulikaPomerMax(v))).toEqual([25, 24, 27, 30].map((x) => expect.closeTo(x, 9)));
   });
   // [group, [S1,S2] just below the force limit → sila, at/inside lower edge → ok, upper edge → ok, above → zdvih]
@@ -45,26 +45,27 @@ describe("hydraulika.evaluate feasible windows (S2/S1 in [m·g/maxSila, pumpnuti
     expect(ev(i, ...sila).result).toBe("sila");
     expect(ev(i, ...lo)).toMatchObject({ result: "ok", ok: true });
     const top = ev(i, ...hi);
-    expect(top).toMatchObject({ result: "ok", ok: true, n: V[i].pumpnuti });
-    expect(top.lift).toBeCloseTo(0.1, 9);
+    expect(top).toMatchObject({ result: "ok", ok: true });
+    expect(top.stisk).toBeCloseTo(1, 9);
+    expect(top.lift).toBeCloseTo(0.05, 9);
     const z = ev(i, ...zdvih);
-    expect(z).toMatchObject({ result: "zdvih", ok: false, n: V[i].pumpnuti });
-    expect(z.lift).toBeLessThan(0.1);
+    expect(z).toMatchObject({ result: "zdvih", ok: false, stisk: 1 });
+    expect(z.lift).toBeLessThan(0.05);
   });
   it("force exactly at the team maximum passes", () => {
     expect(ev(0, 10, 200).F1).toBe(600);
     expect(ev(3, 4, 90).F1).toBeCloseTo(800, 9);
   });
   it("force is checked before lift", () => {
-    const o = ev(0, 40, 50);
-    expect(o).toMatchObject({ result: "sila", n: 0, lift: 0 });
-    expect(o.F1).toBe(9600);
+    const o = ev(0, 20, 50);
+    expect(o).toMatchObject({ result: "sila", stisk: 0, lift: 0 });
+    expect(o.F1).toBe(4800);
   });
-  it("needs the fewest strokes for the lift", () => {
-    const o = ev(0, 10, 200); // 1,25 cm per stroke → 8 strokes
-    expect(o.perStroke).toBeCloseTo(0.0125, 12);
-    expect(o).toMatchObject({ result: "ok", n: 8 });
-    expect(o.lift).toBeCloseTo(0.1, 12);
+  it("presses only as far as the lift needs", () => {
+    const o = ev(0, 10, 200); // full press would lift 6,25 cm → 80 % of the travel for 5 cm
+    expect(o).toMatchObject({ result: "ok" });
+    expect(o.stisk).toBeCloseTo(0.8, 12);
+    expect(o.lift).toBeCloseTo(0.05, 12);
   });
 });
 
@@ -75,25 +76,29 @@ describe("hydraulika.report / animMs", () => {
     return { o, r: hydraulika.report(v, p, o), ms: hydraulika.animMs(v, p, o) };
   };
   it("never refuses an attempt", () => {
-    for (let S1 = 2; S1 <= 40; S1 += 3) for (let S2 = 50; S2 <= 800; S2 += 50) expect(run({ S1, S2 }).r.log).not.toBeNull();
+    for (let S1 = 2; S1 <= 20; S1 += 3) for (let S2 = 50; S2 <= 500; S2 += 50) expect(run({ S1, S2 }).r.log).not.toBeNull();
   });
   it("texts and durations", () => {
     const s = run({ S1: 10, S2: 100 });
     expect(s.r).toEqual({
       tone: "bad",
-      status: "Tým se opírá do pumpy ze všech sil… píst se ani nehne. Potřebná síla je 1200 N – na to nestačíte!",
-      log: "S₁ = 10 cm², S₂ = 100 cm² – síla nestačí",
+      status: "Tým se opírá do pístu ze všech sil… píst se ani nehne. Potřebná síla je 1200 N – na to nestačíte!",
+      log: "<i>S</i><sub>1</sub> = 10 cm², <i>S</i><sub>2</sub> = 100 cm² – síla nestačí",
     });
     expect(s.ms).toBe(1500);
     const z = run({ S1: 10, S2: 400 });
     expect(z.r.tone).toBe("warn");
-    expect(z.r.status).toBe("Došly vám síly – po 10 pumpnutích je plech nahoře jen o 6,3 cm. Vysílačka nejde vytáhnout. Potřebujete větší zdvih!");
-    expect(z.r.log).toBe("S₁ = 10 cm², S₂ = 400 cm² – malý zdvih (6,3 cm)");
-    expect(z.ms).toBe(10 * 700 + 1200);
+    expect(z.r.status).toBe(
+      "Malý píst je zatlačený až na doraz, ale plech je nahoře jen o 3,1 cm. Vysílačka nejde vytáhnout. Potřebujete větší zdvih!",
+    );
+    expect(z.r.log).toBe("<i>S</i><sub>1</sub> = 10 cm², <i>S</i><sub>2</sub> = 400 cm² – malý zdvih (3,1 cm)");
+    expect(z.ms).toBe(5000 + 1200);
     const k = run({ S1: 10, S2: 200 });
     expect(k.r.tone).toBe("ok");
-    expect(k.r.status).toBe("ÚSPĚCH! Po 8 pumpnutích je plech nahoře o 10,0 cm a vysílačka je venku! Teď si můžete vykreslit graf.");
-    expect(k.r.log).toBe("S₁ = 10 cm², S₂ = 200 cm² – ÚSPĚCH (8 pumpnutí, síla 600 N)");
-    expect(k.ms).toBe(8 * 700 + 1500);
+    expect(k.r.status).toBe(
+      "ÚSPĚCH! Stačilo zatlačit malý píst o 1,00 m a plech je nahoře o 5,0 cm – vysílačka je venku! Teď si můžete vykreslit graf.",
+    );
+    expect(k.r.log).toBe("<i>S</i><sub>1</sub> = 10 cm², <i>S</i><sub>2</sub> = 200 cm² – ÚSPĚCH (píst zatlačen o 1,00 m, síla 600 N)");
+    expect(k.ms).toBe(4000 + 1500);
   });
 });
